@@ -58,6 +58,7 @@
   .chip-f .n{background:rgba(255,255,255,.55);color:#202124;border-radius:8px;padding:0 5px;font-weight:500}
   .chip-f.off{opacity:.28}
   .chip-f.todos{background:#e8eaed;color:#3c4043}
+  .chip-f.semst{border:1px dashed #9aa0a6}
 
   /* grade */
   .grade-wrap{flex:1;overflow:auto;position:relative;background:#fff}
@@ -92,6 +93,7 @@
   .st{display:inline-flex;align-items:center;justify-content:space-between;gap:6px;min-width:118px;border-radius:12px;padding:2px 8px 2px 11px;font-size:11.5px;font-weight:600;border:0;cursor:pointer;letter-spacing:.01em}
   .st::after{content:"▾";font-size:10px;opacity:.75}
   .st.ro{cursor:default}.st.ro::after{content:""}
+  .st.vazio{background:#fff;color:#80868b;border:1px dashed #b0b3b8;font-weight:500}
 
   .rodape{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:5px 12px;background:#f1f3f4;border-top:1px solid var(--line);font-size:12px;color:var(--muted);flex:none}
   .rodape b{color:var(--ink)}
@@ -215,7 +217,7 @@
       <div id="carregando" style="padding:40px;text-align:center;color:var(--muted)">Carregando notas…</div>
       <div class="soltar hide" id="soltar">Solte aqui os PDFs ou XMLs das notas</div>
     </div>
-    <div class="rodape"><span id="rodContagem"></span><span>Células amarelas = informação que falta nas notas em VALIDAÇÃO · clique na célula para editar</span><span id="rodSoma"></span></div>
+    <div class="rodape"><span id="rodContagem"></span><span>Células amarelas = informação que falta nas notas sem status ou em VALIDAÇÃO · clique na célula para editar</span><span id="rodSoma"></span></div>
   </section>
 
   <!-- CONFERÊNCIAS -->
@@ -609,7 +611,7 @@ async function chamarFuncao(nome, body){
   if (data && data.ok === false) throw new Error(data.erro || 'Erro');
   return data;
 }
-function chipStatus(s, cls=''){ const c = COR[s] || {b:'#e8eaed', f:'#3c4043'}; return `<span class="st ${cls}" style="background:${c.b};color:${c.f}">${esc(s||'—')}</span>`; }
+function chipStatus(s, cls=''){ if (!s) return `<span class="st vazio ${cls}">escolher status</span>`; const c = COR[s] || {b:'#e8eaed', f:'#3c4043'}; return `<span class="st ${cls}" style="background:${c.b};color:${c.f}">${esc(s)}</span>`; }
 function codigosTsa(){ return [...new Set([...filiais.map(f=>f.codigo_tsa), ...notas.map(n=>n.codigo_tsa).filter(Boolean)])].sort((a,b)=>a.localeCompare(b,'pt',{numeric:true})); }
 function deptosPermitidos(){ return eu.departamentos && !['admin','financeiro','leitura'].includes(eu.perfil) ? eu.departamentos : opcoes.departamento; }
 function rodopar(n){ if (n.rodopar_lancado) return 'FINALIZADO'; if (n.status==='CANCELADA' || n.status==='CANCELAR') return 'CANCELADA'; return '#N/A'; }
@@ -694,7 +696,7 @@ function montarCabecalho(){
 }
 
 function passaFiltros(n){
-  if (statusOff.has(n.status)) return false;
+  if (statusOff.has(n.status ?? '')) return false;
   for (const [k, set] of Object.entries(filtros)) {
     if (set instanceof Set) { if (!set.has(String(valorDe(n,k) ?? ''))) return false; }
     else if (set && !norm(textoCelula(n,k)).includes(norm(set))) return false;
@@ -731,14 +733,15 @@ function aplicar(){
 }
 
 function desenharChips(){
-  const cont = {}; notas.forEach(n => cont[n.status] = (cont[n.status]||0)+1);
-  $('chipsStatus').innerHTML = `<button class="chip-f todos" data-s="*">Todos os status</button>` + STATUS.map(([s,b,f]) =>
-    `<button class="chip-f ${statusOff.has(s)?'off':''}" data-s="${esc(s)}" style="background:${b};color:${f}">${esc(s)} <span class="n">${(cont[s]||0).toLocaleString('pt-BR')}</span></button>`).join('');
+  const cont = {}; notas.forEach(n => cont[n.status ?? ''] = (cont[n.status ?? '']||0)+1);
+  const LISTA = [['', '#ffffff', '#5f6368'], ...STATUS];
+  $('chipsStatus').innerHTML = `<button class="chip-f todos" data-s="*">Todos os status</button>` + LISTA.map(([s,b,f]) =>
+    `<button class="chip-f ${statusOff.has(s)?'off':''} ${s?'':'semst'}" data-s="${esc(s)}" style="background:${b};color:${f}">${s ? esc(s) : 'SEM STATUS'} <span class="n">${(cont[s]||0).toLocaleString('pt-BR')}</span></button>`).join('');
   $('chipsStatus').querySelectorAll('button').forEach(b => b.onclick = e => {
     const s = b.dataset.s;
     if (s==='*') statusOff = new Set();
     else if (e.ctrlKey || e.metaKey) { statusOff.has(s) ? statusOff.delete(s) : statusOff.add(s); }   // Ctrl+clique: liga/desliga um
-    else { const so = STATUS.every(([x]) => x===s ? !statusOff.has(x) : statusOff.has(x)); statusOff = so ? new Set() : new Set(STATUS.map(([x])=>x).filter(x=>x!==s)); }
+    else { const todos = ['', ...STATUS.map(([x])=>x)]; const so = todos.every(x => x===s ? !statusOff.has(x) : statusOff.has(x)); statusOff = so ? new Set() : new Set(todos.filter(x=>x!==s)); }
     aplicar();
   });
 }
@@ -751,7 +754,7 @@ function textoCelula(n, k){
 }
 
 function linhaHTML(n){
-  const vit = n.status==='VALIDAÇÃO';
+  const vit = !n.status || n.status==='VALIDAÇÃO';
   return `<tr data-id="${n.id}">` + COLS.map(c => {
     const k = c.k, cls = [c.esq?'esq':'', c.dir?'dir':''];
     if (k==='arquivo') return `<td class="arq" title="Ver arquivo e histórico">${n.arquivo_pdf||n.arquivo_xml ? '📄' : '<span class="sem">·</span>'}</td>`;
@@ -871,9 +874,10 @@ function posicionar(pop, ref){
 function abrirStatus(n, td){
   fecharPop();
   const pop = document.createElement('div'); pop.className = 'pop pop-status';
-  pop.innerHTML = STATUS.map(([s,b,f]) => `<button class="st ${s===n.status?'atual':''}" data-s="${esc(s)}" style="background:${b};color:${f}">${esc(s)}</button>`).join('');
+  pop.innerHTML = STATUS.map(([s,b,f]) => `<button class="st ${s===n.status?'atual':''}" data-s="${esc(s)}" style="background:${b};color:${f}">${esc(s)}</button>`).join('')
+    + (n.status ? `<button class="st vazio" data-s="">tirar o status</button>` : '');
   pop.querySelectorAll('button').forEach(b => b.onclick = async () => {
-    const s = b.dataset.s; fecharPop();
+    const s = b.dataset.s || null; fecharPop();
     if (s === n.status) return;
     const antes = n.status; n.status = s; atualizarLinha(n);
     const { error } = await sb.from('nf_notas').update({ status: s }).eq('id', n.id);
@@ -927,7 +931,7 @@ $('mCancelar').onclick = () => $('mNova').classList.add('hide');
 $('mCriar').onclick = async () => {
   const numero = $('mNum').value.replace(/\D/g,''), cnpj = $('mCnpj').value.replace(/\D/g,'');
   if (!numero || !cnpj) return toast('Informe o número e o CNPJ', true);
-  const { data, error } = await sb.from('nf_notas').insert({ numero, cnpj_emitente: cnpj, status:'VALIDAÇÃO', origem:'MANUAL' }).select('id').single();
+  const { data, error } = await sb.from('nf_notas').insert({ numero, cnpj_emitente: cnpj, status:null, origem:'MANUAL' }).select('id').single();
   if (error) return toast(erroMsg(error), true);
   $('mNova').classList.add('hide');
   await recarregarLinha(data.id, true);
@@ -1036,7 +1040,7 @@ async function abrirArquivo(n){
    ===================================================================== */
 let confAba = 'qive', confDados = [], confIniciado = false;
 const CONF = {
-  qive: 'Documentos emitidos contra a TSA que estão no Qive e ainda não estão no painel (cancelados ficam de fora). Marque e clique em "Criar selecionadas" — elas entram em VALIDAÇÃO.',
+  qive: 'Documentos emitidos contra a TSA que estão no Qive e ainda não estão no painel (cancelados ficam de fora). Marque e clique em "Criar selecionadas" — elas entram sem status.',
   rodopar: 'Notas com status OK que ainda não aparecem no relatório do Rodopar (número da nota + código do fornecedor). Notas "sem cadastro" só batem depois que o fornecedor estiver na base.',
   cancel: 'Notas que o Qive mostra como canceladas, mas que no painel não estão como CANCELADA/CANCELAR.',
 };
@@ -1096,18 +1100,18 @@ function desenharConf(){
 async function criarDoQive(){
   const sel = [...$('cBody').querySelectorAll('[data-sel]:checked')].map(c => confDados[+c.dataset.sel]);
   if (!sel.length) return toast('Marque as notas que quer criar', true);
-  if (!confirm(`Criar ${sel.length} nota(s) com os dados do Qive? Elas entram em VALIDAÇÃO.`)) return;
+  if (!confirm(`Criar ${sel.length} nota(s) com os dados do Qive? Elas entram sem status.`)) return;
   const deps = deptosPermitidos();
   const linhas = sel.map(r => ({ numero:r.numero, tipo:r.tipo, cnpj_emitente:r.cnpj_emitente, razao_social_emitente:r.razao_social, cnpj_tomador:r.cnpj_tomador,
     data_emissao:r.data_emissao, valor:r.valor, chave_acesso:r.chave_acesso, departamento: deps.includes(r.etiqueta2) ? r.etiqueta2 : null,
-    status:'VALIDAÇÃO', origem:'IMPORTACAO', observacao: r.etiqueta1 || r.etiqueta2 ? `Qive: ${[r.etiqueta1, r.etiqueta2].filter(Boolean).join(' / ')}` : null }));
+    status:null, origem:'IMPORTACAO', observacao: r.etiqueta1 || r.etiqueta2 ? `Qive: ${[r.etiqueta1, r.etiqueta2].filter(Boolean).join(' / ')}` : null }));
   $('cCriar').disabled = true;
   try {
     for (let i=0; i<linhas.length; i+=500) {
       const { error } = await sb.from('nf_notas').upsert(linhas.slice(i,i+500), { onConflict:'numero,cnpj_emitente', ignoreDuplicates:true, defaultToNull:false });
       if (error) throw error;
     }
-    toast(`${linhas.length} nota(s) criadas em VALIDAÇÃO.`);
+    toast(`${linhas.length} nota(s) criadas, sem status.`);
   } catch(e) { toast(erroMsg(e), true); }
   $('cCriar').disabled = false;
   carregarConf(); contarConferencias(); carregarNotas();
