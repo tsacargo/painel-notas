@@ -522,8 +522,9 @@ const Leitor = (() => {
       const doc = semZ(r[c.doc]);
       // o relatório "Relação NF Fornecedores por Período" traz o fornecedor como "33 - NOME" numa coluna só
       const forn = String(r[c.cod] ?? '').trim();
-      const m = forn.match(/^(\d+)\s*-\s*(.*)$/);
-      const cod = m ? parseInt(m[1]) : parseInt(forn);
+      // códigos acima de 1.000 vêm com ponto de milhar: "52.978 - P&B CONTABILIDADE"
+      const m = forn.match(/^([\d.]+)\s*-\s*(.*)$/);
+      const cod = m ? parseInt(m[1].replace(/\./g, '')) : parseInt(forn.replace(/\./g, ''));
       if (!doc || isNaN(cod)) return null;
       const ch = c.chave >= 0 ? dig(r[c.chave]) : '';
       const tipo = c.tipo >= 0 ? (txt(r[c.tipo]) || '').toUpperCase() || null : null;
@@ -669,7 +670,9 @@ function chipStatus(s, cls=''){ if (!s) return `<span class="st vazio ${cls}">es
 function codigosTsa(){ return [...new Set([...filiais.map(f=>f.codigo_tsa), ...notas.map(n=>n.codigo_tsa).filter(Boolean)])].sort((a,b)=>a.localeCompare(b,'pt',{numeric:true})); }
 function deptosPermitidos(){ return eu.departamentos && !['admin','financeiro','leitura'].includes(eu.perfil) ? eu.departamentos : opcoes.departamento; }
 // lançada no Rodopar: mostra a chave de acesso do relatório (NFS-e e documentos sem chave: FINALIZADO)
-function rodopar(n){ if (n.rodopar_lancado) return n.rodopar_chave && !n.manifestada_em ? n.rodopar_chave : 'FINALIZADO'; if (n.status==='CANCELADA' || n.status==='CANCELAR') return 'CANCELADA'; return '#N/A'; }
+// NFS lançada no Rodopar: FINALIZADO direto (não tem manifestação). NF-e: mostra a chave até a manifestação ser marcada.
+const aguardaManif = n => n.rodopar_lancado && n.rodopar_chave && !n.manifestada_em && n.tipo !== 'NFS';
+function rodopar(n){ if (n.rodopar_lancado) return aguardaManif(n) ? n.rodopar_chave : 'FINALIZADO'; if (n.status==='CANCELADA' || n.status==='CANCELAR') return 'CANCELADA'; return '#N/A'; }
 function valorDe(n, k){ return k==='rodopar' ? rodopar(n) : n[k]; }
 
 /* =====================================================================
@@ -816,7 +819,7 @@ function linhaHTML(n){
     if (k==='status') return `<td data-k="status">${chipStatus(n.status, pode.status() ? '' : 'ro')}</td>`;
     if (k==='rodopar') {
       const r = rodopar(n);
-      const pend = n.rodopar_chave && !n.manifestada_em;
+      const pend = aguardaManif(n);
       const confere = pend && n.chave_acesso ? (n.rodopar_chave === n.chave_acesso ? ' ✓' : ' ≠') : '';
       const dica = n.rodopar_lancado ? 'Lançada no Rodopar em ' + dataBR(n.rodopar_lancado_em) + ' por ' + (n.rodopar_usuario||'')
         + (n.manifestada_em ? ' · manifestação feita em ' + dataBR(n.manifestada_em) : (pend ? ' · aguardando manifestação — clique para copiar a chave' : '')) : '';
@@ -873,7 +876,7 @@ $('corpo').addEventListener('click', e => {
   const tr = td.closest('tr'); const n = notas.find(x => x.id == tr.dataset.id); if (!n) return;
   if (td.classList.contains('arq')) return abrirArquivo(n);
   if (td.dataset.k==='status') { if (pode.status()) abrirStatus(n, td); return; }
-  if (td.dataset.k==='rodopar' && n.rodopar_chave && !n.manifestada_em) { navigator.clipboard?.writeText(n.rodopar_chave); return toast('Chave de acesso copiada'); }
+  if (td.dataset.k==='rodopar' && aguardaManif(n)) { navigator.clipboard?.writeText(n.rodopar_chave); return toast('Chave de acesso copiada'); }
   if (td.classList.contains('ed')) editarCelula(n, td);
 });
 
