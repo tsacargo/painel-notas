@@ -268,7 +268,7 @@
     </div>
     <div id="confImportar" class="secao hide">
       <h2>Importar dados</h2>
-      <p class="sub">Envie a <b>planilha geral</b> ou as exportações do <b>Qive/Arquivei</b> (NF-e e NFS-e) e o relatório de <b>lançamentos do Rodopar</b>. Cada aba é reconhecida pelo cabeçalho. Importar o mesmo arquivo de novo não duplica nada; notas que já estão no painel não são alteradas.</p>
+      <p class="sub">Envie as exportações do <b>Qive/Arquivei</b> (NF-e e NFS-e), o relatório <b>Relação NF Fornecedores por Período</b> e o <b>Parceiros Comerciais</b> do Rodopar (cadastro de fornecedores), ou a planilha geral antiga. Cada aba é reconhecida pelo cabeçalho. Importar o mesmo arquivo de novo não duplica nada; notas que já estão no painel não são alteradas.</p>
       <div class="linha"><input type="file" id="impArq" accept=".xlsx,.xls,.csv" style="max-width:360px"><button class="btn" id="impLer">Ler arquivo</button></div>
       <div id="impAchados"></div>
       <div id="impLog" style="margin-top:10px;font-size:12.5px;color:var(--muted)"></div>
@@ -316,7 +316,7 @@
     </div>
     <div class="secao">
       <h2>Base de fornecedores</h2>
-      <p class="sub">Para atualizar, use Conferências › Importar dados com a planilha que tenha a aba "Base de Fornecedores".</p>
+      <p class="sub">Para atualizar, exporte do Rodopar o relatório <b>Parceiros Comerciais</b> e importe em Conferências › Importar dados (também aceita a aba "Base de Fornecedores" da planilha antiga). Entram só código, razão social e CNPJ; fornecedores estrangeiros/ISENTO, sem CNPJ, são ignorados.</p>
       <span id="fornTotal" style="color:var(--muted)"></span>
     </div>
   </section>
@@ -436,6 +436,11 @@ const Leitor = (() => {
               pedido: [/^POSSUI PEDIDO/], venc: [/^DATA DE VENCIMENTO/], status: [/^STATUS$/] },
       obrig: ['nf', 'tipo', 'cnpj', 'valor', 'status'],
     },
+    forn_rodopar: {
+      nome: 'Rodopar — Parceiros Comerciais (cadastro de fornecedores)',
+      spec: { cod: [/^CODIGO$/], razao: [/^RAZAO SOCIAL$/], cgc: [/^CGC$/] },
+      obrig: ['cod', 'razao', 'cgc'],
+    },
     fornecedores: {
       nome: 'Base de fornecedores',
       spec: { cod: [/^COD/], razao: [/^RAZAO SOCIAL$/], cnpj: [/^CNPJ/] },
@@ -501,6 +506,16 @@ const Leitor = (() => {
       o.criado_em = quando || new Date().toISOString();
       return o;
     },
+    // relatório "Parceiros Comerciais" do Rodopar: a coluna "CGC" traz a inscrição estadual;
+    // o CNPJ/CPF fica numa coluna sem título, então é achado pelo formato
+    forn_rodopar(r, c) {
+      const cod = parseInt(String(r[c.cod] ?? '').replace(/\D/g, ''));
+      if (isNaN(cod)) return null;
+      const doc = r.map(x => String(x ?? '').trim()).find(x => /^\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}$|^\d{3}\.\d{3}\.\d{3}-\d{2}$/.test(x));
+      const cnpj = doc ? semZ(doc) : '';
+      if (!cnpj) return null;   // estrangeiros/ISENTO: sem CNPJ, não entram na base
+      return { cnpj, cod, razao_social: txt(r[c.razao]) };
+    },
     fornecedores(r, c) {
       const cnpj = semZ(r[c.cnpj]);
       if (!cnpj) return null;
@@ -543,6 +558,7 @@ const Leitor = (() => {
   const CHAVE = {
     notas: o => o.numero + '|' + o.cnpj_emitente,
     fornecedores: o => o.cnpj,
+    forn_rodopar: o => o.cnpj,
     qive_nfe: o => o.numero + '|' + o.cnpj_emitente,
     qive_nfs: o => o.numero + '|' + o.cnpj_emitente,
     rodopar: o => o.chave_linha,
@@ -553,7 +569,7 @@ const Leitor = (() => {
     const achados = [];
     for (const aba of wb.SheetNames) {
       const linhas = XLSX.utils.sheet_to_json(wb.Sheets[aba], { header: 1, raw: true, defval: null });
-      for (const tipo of ['notas', 'qive_nfe', 'qive_nfs', 'rodopar', 'fornecedores']) {
+      for (const tipo of ['notas', 'qive_nfe', 'qive_nfs', 'rodopar', 'forn_rodopar', 'fornecedores']) {
         const t = TIPOS[tipo];
         const cab = colunas(linhas, t.spec, t.obrig);
         if (!cab) continue;
@@ -1297,9 +1313,10 @@ function exportarConf(){
 
 // ---------- importação
 let impAchados = [];
-const IMP_ORDEM = ['fornecedores','notas','qive_nfe','qive_nfs','rodopar'];
+const IMP_ORDEM = ['fornecedores','forn_rodopar','notas','qive_nfe','qive_nfs','rodopar'];
 const IMP_DEST = {
   fornecedores: { tabela:'nf_fornecedores', conflito:'cnpj', lote:1000 },
+  forn_rodopar: { tabela:'nf_fornecedores', conflito:'cnpj', lote:1000 },
   notas:        { tabela:'nf_notas', conflito:'numero,cnpj_emitente', lote:500, soNovas:true },
   qive_nfe:     { tabela:'nf_qive', conflito:'tipo,numero,cnpj_emitente', lote:1000, carimbo:true },
   qive_nfs:     { tabela:'nf_qive', conflito:'tipo,numero,cnpj_emitente', lote:1000, carimbo:true },
@@ -1313,7 +1330,8 @@ $('impLer').onclick = async () => {
     if (!impAchados.length) { $('impLog').textContent = 'Nenhuma aba reconhecida.'; return; }
     $('impLog').textContent = '';
     $('impAchados').innerHTML = `<div class="tab-simples"><table><thead><tr><th></th><th>Aba</th><th>Reconhecida como</th><th>Registros</th></tr></thead><tbody>
-      ${impAchados.map((a,i) => `<tr><td><input type="checkbox" data-imp="${i}" checked style="width:auto"></td><td>${esc(a.aba)}</td><td>${esc(a.nome)}</td><td>${a.registros.length.toLocaleString('pt-BR')}</td></tr>`).join('')}
+      ${impAchados.map((a,i) => { const antigo = a.tipo==='rodopar' && a.registros.every(r => !r.tipo_documento);
+        return `<tr><td><input type="checkbox" data-imp="${i}" ${antigo ? '' : 'checked'} style="width:auto"></td><td>${esc(a.aba)}</td><td>${esc(a.nome)}${antigo ? ' <span class="orig">aba antiga da planilha — use o relatório do Rodopar</span>' : ''}</td><td>${a.registros.length.toLocaleString('pt-BR')}</td></tr>`; }).join('')}
       </tbody></table></div><div style="margin-top:10px"><button class="btn pri" id="impGo">Importar selecionadas</button></div>`;
     $('impGo').onclick = importarSelecionadas;
   } catch(e) { $('impLog').textContent = ''; toast(erroMsg(e), true); }
