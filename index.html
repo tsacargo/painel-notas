@@ -1160,7 +1160,7 @@ async function abrirArquivo(n){
 let confAba = 'dia', confDados = [], confIniciado = false;
 const CONF = {
   qive: 'Faz o papel do PROCV da planilha: confronta a exportação do Qive (NF-e e NFS-e) com as notas do painel. #N/A = nota do Qive que ainda não foi lançada no painel (as canceladas ficam de fora). Marque e clique em "Criar selecionadas" — elas entram sem status.',
-  rodopar: 'Notas com status OK que ainda não aparecem no relatório do Rodopar (número da nota + código do fornecedor). Notas "sem cadastro" só batem depois que o fornecedor estiver na base.',
+  rodopar: 'Notas com status OK que ainda não aparecem no relatório do Rodopar (chave de acesso, ou número da nota + código do fornecedor) e que não foram marcadas como FINALIZADO à mão. Notas "sem cadastro" só batem depois que o fornecedor estiver na base.',
   cancel: 'Notas que o Qive mostra como canceladas, mas que no painel não estão como CANCELADA/CANCELAR.',
 };
 document.querySelectorAll('#confBotoes [data-c]').forEach(b => b.onclick = () => irConf(b.dataset.c));
@@ -1193,13 +1193,13 @@ async function carregarConf(){
   if (confAba==='qive') { q = sb.from($('cMostrar').value==='todas' ? 'nf_qive_v' : 'nf_qive_pendentes').select('*'); if ($('cTipo').value) q = q.eq('tipo', $('cTipo').value); if (b) q = q.or(busca('razao_social')); }
   else {
     q = sb.from('nf_notas_v').select('*');
-    q = confAba==='rodopar' ? q.eq('status','OK').eq('rodopar_lancado', false) : q.not('qive_cancelada_em','is',null).not('status','in','("CANCELADA","CANCELAR")');
+    q = confAba==='rodopar' ? q.eq('status','OK').eq('rodopar_lancado', false).is('rodopar_manual_em', null) : q.not('qive_cancelada_em','is',null).not('status','in','("CANCELADA","CANCELAR")');
     if (b) q = q.or(busca('razao_social_emitente'));
   }
   if ($('cDe').value) q = q.gte('data_emissao', $('cDe').value);
   if ($('cAte').value) q = q.lte('data_emissao', $('cAte').value);
   const { data, error } = await q.order('data_emissao', {ascending:false, nullsFirst:false}).limit(1000);
-  if (error) return toast(erroMsg(error), true);
+  if (error) { confDados = []; desenharConf(); return toast(erroMsg(error), true); }
   confDados = data; desenharConf();
 }
 function desenharConf(){
@@ -1245,7 +1245,7 @@ async function criarDoQive(){
 async function contarConferencias(){
   const [a, b, c] = await Promise.all([
     sb.from('nf_qive_pendentes').select('id', {count:'exact', head:true}),
-    sb.from('nf_notas_v').select('id', {count:'exact', head:true}).eq('status','OK').eq('rodopar_lancado', false),
+    sb.from('nf_notas_v').select('id', {count:'exact', head:true}).eq('status','OK').eq('rodopar_lancado', false).is('rodopar_manual_em', null),
     sb.from('nf_notas_v').select('id', {count:'exact', head:true}).not('qive_cancelada_em','is',null).not('status','in','("CANCELADA","CANCELAR")'),
   ]);
   $('cQive').textContent = a.count ?? ''; $('cRod').textContent = b.count ?? ''; $('cCan').textContent = c.count ?? '';
