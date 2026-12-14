@@ -272,7 +272,7 @@
       <div class="tab-simples"><table><thead><tr><th>Documento</th><th>Tipo</th><th>Fornecedor (Rodopar)</th><th>Valor Rodopar</th><th>Lançado por</th><th>No painel</th><th>Valor no painel</th><th>Diferença</th></tr></thead><tbody id="dBody"></tbody></table></div>
     </div>
     <div id="confPed" class="secao hide">
-      <p class="sub">Confronta o relatório <b>Listagem de Pedidos de Compra</b> do Rodopar com as notas do painel, pelo <b>nome do fornecedor + valor</b> (o relatório não traz CNPJ). Também acha somas: várias notas de um pedido, ou vários pedidos numa nota. Ao vincular, o número do pedido vai para a coluna <b>Nº Ped.</b> e o status muda conforme o pedido: <b>PENDENTE DE PEDIDO → APROVAÇÃO</b> se o pedido ainda aguarda aprovação (Cadastrado/Pendente), <b>→ LANÇAMENTO</b> se já foi liberado (Aprovado/Baixado). Nota em APROVAÇÃO cujo pedido foi liberado depois também passa para LANÇAMENTO. Reprovados e cancelados ficam de fora. Importe antes o relatório em <b>Importar dados</b>.</p>
+      <p class="sub">Confronta o relatório <b>Listagem de Pedidos de Compra</b> do Rodopar com as notas do painel, pelo <b>nome do fornecedor + valor</b> (o relatório não traz CNPJ). Também acha somas: várias notas de um pedido, ou vários pedidos numa nota. Ao vincular, o número do pedido vai para a coluna <b>Nº Ped.</b> e o status muda conforme o pedido: <b>PENDENTE DE PEDIDO → APROVAÇÃO</b> se o pedido ainda aguarda aprovação (Cadastrado/Pendente), <b>→ LANÇAMENTO</b> se já foi liberado (Aprovado/Baixado). <b>Depois de vinculada (conferida), é automático:</b> quando um novo relatório mostrar o pedido Aprovado/Baixado, a nota em PENDENTE DE PEDIDO ou APROVAÇÃO passa sozinha para LANÇAMENTO. Reprovados e cancelados ficam de fora. Importe antes o relatório em <b>Importar dados</b>.</p>
       <div class="linha">
         <label>Pedidos de<input type="date" id="pDe"></label>
         <label>até<input type="date" id="pAte"></label>
@@ -1612,7 +1612,7 @@ async function importarSelecionadas(){
       const { count } = await sb.from('nf_manifestacao_pendente').select('chave_acesso', { count:'exact', head:true });
       if (count) log.push(`🔑 ${count.toLocaleString('pt-BR')} chave(s) aguardando manifestação — botão "Chaves para manifestação" na aba Notas`);
     }
-    if (sel.some(a => a.tipo==='pedidos')) log.push('🧾 Pedidos importados — confira em Conferências › Pedidos × Painel');
+    if (sel.some(a => a.tipo==='pedidos')) log.push('🧾 Pedidos importados — notas já vinculadas a pedidos aprovados passaram para LANÇAMENTO. As demais: Conferências › Pedidos × Painel');
     const fr = sel.find(a => a.tipo==='forn_rodopar' && a.ultimo);
     if (fr) {
       const { data: atual } = await sb.from('nf_parametros').select('valor').eq('chave','forn_rodopar_ultimo').maybeSingle();
