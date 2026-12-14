@@ -232,7 +232,7 @@
   <section id="abaConf" class="pagina hide">
     <div class="linha" id="confBotoes">
       <button class="btn" data-c="dia">Rodopar do dia</button>
-      <button class="btn" data-c="qive">Qive sem lançamento <b id="cQive"></b></button>
+      <button class="btn" data-c="qive">Qive × Painel <b id="cQive"></b></button>
       <button class="btn" data-c="rodopar">OK sem Rodopar <b id="cRod"></b></button>
       <button class="btn" data-c="cancel">Canceladas no Qive <b id="cCan"></b></button>
       <button class="btn" data-c="importar" data-perm="cadastros">Importar dados</button>
@@ -245,6 +245,7 @@
         <label>Emissão de<input type="date" id="cDe"></label>
         <label>até<input type="date" id="cAte"></label>
         <label id="cTipoWrap">Tipo<select id="cTipo"><option value="">Todos</option><option>NFE</option><option>NFS</option></select></label>
+        <label id="cMostrarWrap">Mostrar<select id="cMostrar"><option value="">Só as não lançadas (#N/A)</option><option value="todas">Todas, com a situação no painel</option></select></label>
         <button class="btn" id="cExport">Exportar Excel</button>
         <button class="btn pri hide" id="cCriar" data-perm="lancar">Criar selecionadas</button>
       </div>
@@ -1158,12 +1159,12 @@ async function abrirArquivo(n){
    ===================================================================== */
 let confAba = 'dia', confDados = [], confIniciado = false;
 const CONF = {
-  qive: 'Documentos emitidos contra a TSA que estão no Qive e ainda não estão no painel (cancelados ficam de fora). Marque e clique em "Criar selecionadas" — elas entram sem status.',
+  qive: 'Faz o papel do PROCV da planilha: confronta a exportação do Qive (NF-e e NFS-e) com as notas do painel. #N/A = nota do Qive que ainda não foi lançada no painel (as canceladas ficam de fora). Marque e clique em "Criar selecionadas" — elas entram sem status.',
   rodopar: 'Notas com status OK que ainda não aparecem no relatório do Rodopar (número da nota + código do fornecedor). Notas "sem cadastro" só batem depois que o fornecedor estiver na base.',
   cancel: 'Notas que o Qive mostra como canceladas, mas que no painel não estão como CANCELADA/CANCELAR.',
 };
 document.querySelectorAll('#confBotoes [data-c]').forEach(b => b.onclick = () => irConf(b.dataset.c));
-['cDe','cAte','cTipo'].forEach(id => $(id).onchange = carregarConf);
+['cDe','cAte','cTipo','cMostrar'].forEach(id => $(id).onchange = carregarConf);
 $('cBusca').onkeydown = e => { if (e.key==='Enter') carregarConf(); };
 $('cExport').onclick = exportarConf;
 $('cCriar').onclick = criarDoQive;
@@ -1181,6 +1182,7 @@ function irConf(c){
   if (!confIniciado) { const d = new Date(); d.setDate(d.getDate()-90); $('cDe').value = d.toISOString().slice(0,10); confIniciado = true; }
   $('confExplica').textContent = CONF[c];
   $('cTipoWrap').classList.toggle('hide', c!=='qive');
+  $('cMostrarWrap').classList.toggle('hide', c!=='qive');
   $('cCriar').classList.toggle('hide', c!=='qive' || !pode.lancar());
   carregarConf();
 }
@@ -1188,7 +1190,7 @@ async function carregarConf(){
   const b = $('cBusca').value.trim().replace(/[,()%*]/g,' ').trim(), dig = b.replace(/\D/g,'').replace(/^0+/,'');
   const busca = campo => { const p = [`${campo}.ilike.%${b}%`]; if (dig) p.push(`numero.ilike.%${dig}%`, `cnpj_emitente.ilike.%${dig}%`); return p.join(','); };
   let q;
-  if (confAba==='qive') { q = sb.from('nf_qive_pendentes').select('*'); if ($('cTipo').value) q = q.eq('tipo', $('cTipo').value); if (b) q = q.or(busca('razao_social')); }
+  if (confAba==='qive') { q = sb.from($('cMostrar').value==='todas' ? 'nf_qive_v' : 'nf_qive_pendentes').select('*'); if ($('cTipo').value) q = q.eq('tipo', $('cTipo').value); if (b) q = q.or(busca('razao_social')); }
   else {
     q = sb.from('nf_notas_v').select('*');
     q = confAba==='rodopar' ? q.eq('status','OK').eq('rodopar_lancado', false) : q.not('qive_cancelada_em','is',null).not('status','in','("CANCELADA","CANCELAR")');
@@ -1204,15 +1206,19 @@ function desenharConf(){
   const qive = confAba==='qive';
   const tsaDe = c => filiais.find(f => f.cnpj===c)?.codigo_tsa || '';
   $('cHead').innerHTML = qive
-    ? '<tr><th><input type="checkbox" id="cTodos" style="width:auto"></th><th>Tipo</th><th>NF</th><th>Fornecedor</th><th>CNPJ</th><th>TSA</th><th>Emissão</th><th>Valor</th><th>Etiquetas do Qive</th></tr>'
+    ? '<tr><th><input type="checkbox" id="cTodos" style="width:auto"></th><th>No painel</th><th>Tipo</th><th>NF</th><th>Fornecedor</th><th>CNPJ</th><th>TSA</th><th>Emissão</th><th>Valor</th><th>Etiquetas do Qive</th></tr>'
     : `<tr><th>Status</th><th>NF</th><th>Fornecedor</th><th>COD.</th><th>Emissão</th><th>Valor</th><th>Departamento</th><th>${confAba==='rodopar'?'OK em':'Cancelada no Qive em'}</th></tr>`;
   $('cBody').innerHTML = confDados.length ? confDados.map((r,i) => qive
-    ? `<tr class="cl" data-i="${i}"><td><input type="checkbox" data-sel="${i}" style="width:auto"></td><td>${esc(r.tipo)}</td><td>${esc(r.numero)}</td><td class="txt">${esc(r.razao_social||'')}</td><td>${esc(r.cnpj_emitente)}</td><td>${esc(tsaDe(r.cnpj_tomador))}</td><td>${dataBR(r.data_emissao)}</td><td>${brl(r.valor)}</td><td>${esc([r.etiqueta1,r.etiqueta2].filter(Boolean).join(' · '))}</td></tr>`
+    ? `<tr class="cl" data-i="${i}"><td>${r.nota_id ? '' : `<input type="checkbox" data-sel="${i}" style="width:auto">`}</td>
+        <td>${r.nota_id ? chipStatus(r.nota_status,'ro') : (r.data_cancelamento ? '<span class="na">cancelada</span>' : '<b style="color:var(--bad)">#N/A</b>')}</td><td>${esc(r.tipo)}</td><td>${esc(r.numero)}</td><td class="txt">${esc(r.razao_social||'')}</td><td>${esc(r.cnpj_emitente)}</td><td>${esc(tsaDe(r.cnpj_tomador))}</td><td>${dataBR(r.data_emissao)}</td><td>${brl(r.valor)}</td><td>${esc([r.etiqueta1,r.etiqueta2].filter(Boolean).join(' · '))}</td></tr>`
     : `<tr class="cl" data-i="${i}"><td>${chipStatus(r.status,'ro')}</td><td>${esc(r.numero)}</td><td class="txt">${esc(r.razao_social_emitente||fmtCnpj(r.cnpj_emitente))}</td><td>${r.fornecedor_cod ?? '<span class="cod-falta">sem cadastro</span>'}</td><td>${dataBR(r.data_emissao)}</td><td>${brl(r.valor)}</td><td>${esc(r.departamento)}</td><td>${confAba==='rodopar'?dataBR(r.aprovado_em):dataBR(r.qive_cancelada_em)}</td></tr>`).join('')
-    : `<tr><td colspan="9" style="padding:30px;text-align:center;color:var(--muted)">Nada pendente aqui.</td></tr>`;
+    : `<tr><td colspan="10" style="padding:30px;text-align:center;color:var(--muted)">Nada pendente aqui.</td></tr>`;
   if (qive) {
     $('cTodos').onchange = e => $('cBody').querySelectorAll('[data-sel]').forEach(c => c.checked = e.target.checked);
-    $('cBody').querySelectorAll('tr.cl').forEach(tr => tr.onclick = e => { if (e.target.tagName!=='INPUT') { const c = tr.querySelector('[data-sel]'); c.checked = !c.checked; } });
+    $('cBody').querySelectorAll('tr.cl').forEach(tr => tr.onclick = e => {
+      const r = confDados[+tr.dataset.i];
+      if (r.nota_id) { irPara('notas'); $('busca').value = r.numero; aplicar(); return; }
+      const c = tr.querySelector('[data-sel]'); if (c && e.target.tagName!=='INPUT') c.checked = !c.checked; });
   } else $('cBody').querySelectorAll('tr.cl').forEach(tr => tr.onclick = () => { const r = confDados[+tr.dataset.i]; irPara('notas'); $('busca').value = r.numero; aplicar(); });
   $('cContagem').textContent = `${confDados.length} item(ns)` + (confDados.length>=1000 ? ' — mostrando os 1000 primeiros' : '');
   $('cSoma').textContent = 'Total: ' + brl(confDados.reduce((s,r) => s+Number(r.valor||0), 0));
@@ -1257,7 +1263,7 @@ async function atualizacaoDados(){
 function exportarConf(){
   if (!confDados.length) return toast('Nada para exportar', true);
   const linhas = confDados.map(r => confAba==='qive'
-    ? { 'Tipo': r.tipo, 'NF': r.numero, 'CNPJ Emitente': r.cnpj_emitente, 'Fornecedor': r.razao_social, 'Emissão': r.data_emissao ? new Date(r.data_emissao+'T12:00') : null, 'Valor': r.valor!=null ? Number(r.valor) : null, 'Etiqueta 1': r.etiqueta1, 'Etiqueta 2': r.etiqueta2, 'Chave': r.chave_acesso }
+    ? { 'No painel': r.nota_id ? (r.nota_status || 'SEM STATUS') : '#N/A', 'Tipo': r.tipo, 'NF': r.numero, 'CNPJ Emitente': r.cnpj_emitente, 'Fornecedor': r.razao_social, 'Emissão': r.data_emissao ? new Date(r.data_emissao+'T12:00') : null, 'Valor': r.valor!=null ? Number(r.valor) : null, 'Etiqueta 1': r.etiqueta1, 'Etiqueta 2': r.etiqueta2, 'Chave': r.chave_acesso }
     : { 'Status': r.status, 'NF': r.numero, 'CNPJ': r.cnpj_emitente, 'COD.': r.fornecedor_cod, 'Fornecedor': r.razao_social_emitente, 'Emissão': r.data_emissao ? new Date(r.data_emissao+'T12:00') : null, 'Valor': r.valor!=null ? Number(r.valor) : null, 'Departamento': r.departamento });
   const ws = XLSX.utils.json_to_sheet(linhas, { cellDates:true, dateNF:'dd/mm/yyyy' });
   const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Conferência');
