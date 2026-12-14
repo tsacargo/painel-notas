@@ -671,8 +671,8 @@ function codigosTsa(){ return [...new Set([...filiais.map(f=>f.codigo_tsa), ...n
 function deptosPermitidos(){ return eu.departamentos && !['admin','financeiro','leitura'].includes(eu.perfil) ? eu.departamentos : opcoes.departamento; }
 // lançada no Rodopar: mostra a chave de acesso do relatório (NFS-e e documentos sem chave: FINALIZADO)
 // NFS lançada no Rodopar: FINALIZADO direto (não tem manifestação). NF-e: mostra a chave até a manifestação ser marcada.
-const aguardaManif = n => n.rodopar_lancado && n.rodopar_chave && !n.manifestada_em && n.tipo !== 'NFS';
-function rodopar(n){ if (n.rodopar_lancado) return aguardaManif(n) ? n.rodopar_chave : 'FINALIZADO'; if (n.status==='CANCELADA' || n.status==='CANCELAR') return 'CANCELADA'; return '#N/A'; }
+const aguardaManif = n => n.rodopar_lancado && n.rodopar_chave && !n.manifestada_em && n.tipo !== 'NFS' && !n.rodopar_manual_em;
+function rodopar(n){ if (n.rodopar_manual_em) return 'FINALIZADO'; if (n.rodopar_lancado) return aguardaManif(n) ? n.rodopar_chave : 'FINALIZADO'; if (n.status==='CANCELADA' || n.status==='CANCELAR') return 'CANCELADA'; return '#N/A'; }
 function valorDe(n, k){ return k==='rodopar' ? rodopar(n) : n[k]; }
 
 /* =====================================================================
@@ -822,7 +822,7 @@ function linhaHTML(n){
       const r = rodopar(n);
       const pend = aguardaManif(n);
       const confere = pend && n.chave_acesso ? (n.rodopar_chave === n.chave_acesso ? ' ✓' : ' ≠') : '';
-      const dica = n.rodopar_lancado ? 'Lançada no Rodopar em ' + dataBR(n.rodopar_lancado_em) + ' por ' + (n.rodopar_usuario||'')
+      const dica = n.rodopar_manual_em && !n.rodopar_lancado ? 'Marcada como FINALIZADO manualmente em ' + dataBR(n.rodopar_manual_em) : n.rodopar_lancado ? 'Lançada no Rodopar em ' + dataBR(n.rodopar_lancado_em) + ' por ' + (n.rodopar_usuario||'')
         + (n.manifestada_em ? ' · manifestação feita em ' + dataBR(n.manifestada_em) : (pend ? ' · aguardando manifestação — clique para copiar a chave' : '')) : '';
       const mostrar = pend ? r.slice(0,4) + '…' + r.slice(-9) : r;
       return `<td class="${r==='#N/A'?'na':''} ${pend?'rchave':''}" data-k="rodopar" title="${esc((pend ? r + ' — ' : '') + dica)}">${esc(mostrar)}${confere ? `<b class="${confere.trim()==='✓'?'okc':'difc'}">${confere}</b>` : ''}</td>`;
