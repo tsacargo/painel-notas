@@ -619,7 +619,7 @@ const COLS = [
   { k:'razao_social_emitente', t:'Razão Social',    tl:'Razão Social Fornecedor',    p:12.4, ed:'texto', esq:true },
   { k:'data_emissao',          t:'Emissão',         tl:'Data de Emissão',            p:6,   ed:'data' },
   { k:'valor',                 t:'Valor',           tl:'Valor da NF',                p:7,   ed:'valor', dir:true },
-  { k:'possui_pedido',         t:'Pedido',          tl:'Possui Pedido de Compra',    p:5.6, ed:'lista', op:()=>opcoes.pedido, filtro:'lista' },
+  { k:'possui_pedido',         t:'Pedido',          tl:'Possui Pedido de Compra',    p:5.6, ed:'combo', op:()=>opcoes.pedido, filtro:'lista' },
   { k:'data_vencimento',       t:'Venc.',           tl:'Data de Vencimento',         p:5.6, ed:'data' },
   { k:'status',                t:'Status',          tl:'Status',                     p:8.4, ed:'status', filtro:'lista' },
   { k:'observacao',            t:'Obs.',            tl:'Observação',                 p:5,   ed:'texto', esq:true },
@@ -892,7 +892,15 @@ function editarCelula(n, td){
   const v = n[c.k];
   td.classList.add('editando');
   let el;
-  if (c.ed==='lista') {
+  if (c.ed==='combo') {
+    // texto livre (ex.: número do pedido) com as opções da lista como sugestão
+    el = document.createElement('input');
+    el.value = v ?? '';
+    el.setAttribute('list', 'dl_' + c.k);
+    let dl = document.getElementById('dl_' + c.k);
+    if (!dl) { dl = document.createElement('datalist'); dl.id = 'dl_' + c.k; document.body.appendChild(dl); }
+    dl.innerHTML = (c.op()||[]).map(o => `<option value="${esc(o)}">`).join('');
+  } else if (c.ed==='lista') {
     const ops = [...new Set([...(c.op()||[]), ...(v ? [v] : [])])];
     el = document.createElement('select');
     el.innerHTML = `<option value=""></option>` + ops.map(o => `<option ${o==v?'selected':''}>${esc(o)}</option>`).join('');
