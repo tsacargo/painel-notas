@@ -87,6 +87,8 @@
   .grade td.arq{cursor:pointer;font-size:15px}
   .grade td.arq:hover{background:var(--roxo-claro)}
   .sem{color:#b0b3b8}
+  .grade td.rchave{font-family:ui-monospace,Consolas,monospace;font-size:11.5px;cursor:copy}
+  .okc{color:var(--ok)}.difc{color:var(--bad)}
   .na{color:#9aa0a6}
   .cod-falta{color:var(--bad);font-size:11px}
 
@@ -244,17 +246,18 @@
       <div class="linha" style="justify-content:space-between;margin:8px 0 0;color:var(--muted);font-size:12px"><span id="cContagem"></span><span id="cSoma"></span></div>
     </div>
     <div id="confDia" class="secao hide">
-      <p class="sub">Tudo o que foi lançado no Rodopar no dia escolhido, conferido contra o painel pelo número da nota + código do fornecedor. Importe antes o relatório de lançamentos do Rodopar em <b>Importar dados</b>.</p>
+      <p class="sub">Tudo o que foi lançado no Rodopar no dia escolhido, conferido contra o painel pelo número da nota + código do fornecedor. Importe antes o relatório <b>Relação NF Fornecedores por Período</b> do Rodopar em <b>Importar dados</b>.</p>
       <div class="linha">
         <label>Lançadas no Rodopar em<input type="date" id="dDia"></label>
         <button class="btn sm" id="dAnt">◀ dia anterior</button><button class="btn sm" id="dProx">próximo dia ▶</button>
+        <label>Documentos<select id="dTipo"><option value="nf">Só notas fiscais (NF-e, NFS-e, CT-e)</option><option value="">Todos os documentos do Rodopar</option></select></label>
         <label style="flex:1;min-width:180px">Mostrar<select id="dMostrar">
           <option value="">Todos os lançamentos</option><option value="fora">Só os que não estão no painel</option>
           <option value="valor">Só com valor diferente</option><option value="status">Só os que não estão OK no painel</option></select></label>
         <button class="btn" id="dExport">Exportar Excel</button>
       </div>
       <div class="linha" id="dResumo" style="gap:10px"></div>
-      <div class="tab-simples"><table><thead><tr><th>Documento</th><th>Fornecedor (Rodopar)</th><th>Valor Rodopar</th><th>Lançado por</th><th>No painel</th><th>Valor no painel</th><th>Diferença</th></tr></thead><tbody id="dBody"></tbody></table></div>
+      <div class="tab-simples"><table><thead><tr><th>Documento</th><th>Tipo</th><th>Fornecedor (Rodopar)</th><th>Valor Rodopar</th><th>Lançado por</th><th>No painel</th><th>Valor no painel</th><th>Diferença</th></tr></thead><tbody id="dBody"></tbody></table></div>
     </div>
     <div id="confImportar" class="secao hide">
       <h2>Importar dados</h2>
@@ -425,8 +428,8 @@ const Leitor = (() => {
     },
     rodopar: {
       nome: 'Rodopar — lançamentos',
-      spec: { doc: [/^DOCUMENTO$/], emissao: [/^DT\.? EMISSAO/], cod: [/^FORNECEDOR$/, 0], nome: [/^FORNECEDOR$/, 1],
-              valor: [/^VLR\.? DOCUMENTO/], lanc: [/^DT\.?$/], usuario: [/^USUARIO/] },
+      spec: { doc: [/^DOCUMENTO$/], emissao: [/^DT\.? EMISSAO/], tipo: [/^TP\.? DOCUMENTO|^TIPO/], cod: [/^FORNECEDOR$/, 0], nome: [/^FORNECEDOR$/, 1],
+              valor: [/^VLR\.? DOCUMENTO/], chave: [/^CHAVE/], lanc: [/^DT\.?$|^DT\.? INCLUSAO|^DATA INCLUSAO/], usuario: [/^USUARIO/] },
       obrig: ['doc', 'cod', 'valor'],
     },
   };
@@ -493,10 +496,20 @@ const Leitor = (() => {
                data_cancelamento: c.cancel >= 0 ? data(r[c.cancel]) : null };
     },
     rodopar(r, c) {
-      const doc = semZ(r[c.doc]), cod = parseInt(r[c.cod]);
+      const doc = semZ(r[c.doc]);
+      // o relatório "Relação NF Fornecedores por Período" traz o fornecedor como "33 - NOME" numa coluna só
+      const forn = String(r[c.cod] ?? '').trim();
+      const m = forn.match(/^(\d+)\s*-\s*(.*)$/);
+      const cod = m ? parseInt(m[1]) : parseInt(forn);
       if (!doc || isNaN(cod)) return null;
-      return { documento: doc, fornecedor_cod: cod, fornecedor_nome: c.nome >= 0 ? txt(r[c.nome]) : null, data_emissao: data(r[c.emissao]),
-               valor: valor(r[c.valor]), data_lancamento: c.lanc >= 0 ? data(r[c.lanc]) : null, usuario: c.usuario >= 0 ? txt(r[c.usuario]) : null };
+      const ch = c.chave >= 0 ? dig(r[c.chave]) : '';
+      const tipo = c.tipo >= 0 ? (txt(r[c.tipo]) || '').toUpperCase() || null : null;
+      const emissao = data(r[c.emissao]), vl = valor(r[c.valor]);
+      return { chave_linha: [doc, cod, tipo || '', emissao || '', vl ?? ''].join('|'), documento: doc, fornecedor_cod: cod,
+               fornecedor_nome: c.nome >= 0 ? txt(r[c.nome]) : (m ? txt(m[2]) : null),
+               tipo_documento: tipo, chave_acesso: ch.length === 44 ? ch : null,
+               data_emissao: emissao, valor: vl, data_lancamento: c.lanc >= 0 ? data(r[c.lanc]) : null,
+               usuario: c.usuario >= 0 ? txt(r[c.usuario]) : null };
     },
   };
   const CHAVE = {
@@ -504,7 +517,7 @@ const Leitor = (() => {
     fornecedores: o => o.cnpj,
     qive_nfe: o => o.numero + '|' + o.cnpj_emitente,
     qive_nfs: o => o.numero + '|' + o.cnpj_emitente,
-    rodopar: o => o.documento + '|' + o.fornecedor_cod,
+    rodopar: o => o.chave_linha,
   };
 
   /** Lê um arquivo (.xlsx/.csv) e devolve [{aba, tipo, nome, registros}] para cada aba reconhecida. */
@@ -517,8 +530,12 @@ const Leitor = (() => {
         const cab = colunas(linhas, t.spec, t.obrig);
         if (!cab) continue;
         const mapa = new Map();
+        let cols = cab.cols;
         for (const r of linhas.slice(cab.h + 1)) {
-          const o = CONV[tipo](r, cab.cols);
+          // relatórios com mais de uma seção (ex.: Rodopar "OUTROS DOCUMENTOS A PAGAR") repetem o cabeçalho com outras colunas
+          const outroCab = colunas([r], t.spec, t.obrig);
+          if (outroCab) { cols = outroCab.cols; continue; }
+          const o = CONV[tipo](r, cols);
           if (o) mapa.set(CHAVE[tipo](o), o); // repetido: fica a última linha
         }
         achados.push({ aba, tipo, nome: t.nome, registros: [...mapa.values()] });
@@ -578,7 +595,7 @@ const COLS = [
   { k:'data_vencimento',       t:'Vencimento',                w:92, ed:'data' },
   { k:'status',                t:'Status',                    w:150, ed:'status', filtro:'lista' },
   { k:'observacao',            t:'Observação',                w:130, ed:'texto', esq:true },
-  { k:'rodopar',               t:'RODOPAR',                   w:92, filtro:'lista' },
+  { k:'rodopar',               t:'RODOPAR',                   w:330, filtro:'lista' },
   { k:'arquivo',               t:'📄',                        w:40 },
 ];
 
@@ -628,7 +645,8 @@ async function chamarFuncao(nome, body){
 function chipStatus(s, cls=''){ if (!s) return `<span class="st vazio ${cls}">escolher status</span>`; const c = COR[s] || {b:'#e8eaed', f:'#3c4043'}; return `<span class="st ${cls}" style="background:${c.b};color:${c.f}">${esc(s)}</span>`; }
 function codigosTsa(){ return [...new Set([...filiais.map(f=>f.codigo_tsa), ...notas.map(n=>n.codigo_tsa).filter(Boolean)])].sort((a,b)=>a.localeCompare(b,'pt',{numeric:true})); }
 function deptosPermitidos(){ return eu.departamentos && !['admin','financeiro','leitura'].includes(eu.perfil) ? eu.departamentos : opcoes.departamento; }
-function rodopar(n){ if (n.rodopar_lancado) return 'FINALIZADO'; if (n.status==='CANCELADA' || n.status==='CANCELAR') return 'CANCELADA'; return '#N/A'; }
+// lançada no Rodopar: mostra a chave de acesso do relatório (NFS-e e documentos sem chave: FINALIZADO)
+function rodopar(n){ if (n.rodopar_lancado) return n.rodopar_chave || 'FINALIZADO'; if (n.status==='CANCELADA' || n.status==='CANCELAR') return 'CANCELADA'; return '#N/A'; }
 function valorDe(n, k){ return k==='rodopar' ? rodopar(n) : n[k]; }
 
 /* =====================================================================
@@ -773,7 +791,12 @@ function linhaHTML(n){
     const k = c.k, cls = [c.esq?'esq':'', c.dir?'dir':''];
     if (k==='arquivo') return `<td class="arq" title="Ver arquivo e histórico">${n.arquivo_pdf||n.arquivo_xml ? '📄' : '<span class="sem">·</span>'}</td>`;
     if (k==='status') return `<td data-k="status">${chipStatus(n.status, pode.status() ? '' : 'ro')}</td>`;
-    if (k==='rodopar') { const r = rodopar(n); return `<td class="${r==='#N/A'?'na':''}" title="${n.rodopar_lancado?esc('Lançada em '+dataBR(n.rodopar_lancado_em)+' por '+(n.rodopar_usuario||'')):''}">${r}</td>`; }
+    if (k==='rodopar') {
+      const r = rodopar(n);
+      const confere = n.rodopar_chave && n.chave_acesso ? (n.rodopar_chave === n.chave_acesso ? ' ✓' : ' ≠') : '';
+      const dica = n.rodopar_lancado ? 'Lançada no Rodopar em ' + dataBR(n.rodopar_lancado_em) + ' por ' + (n.rodopar_usuario||'') + (n.rodopar_chave ? ' · clique para copiar a chave' : '') : '';
+      return `<td class="${r==='#N/A'?'na':''} ${n.rodopar_chave?'rchave':''}" data-k="rodopar" title="${esc(dica)}">${esc(r)}${confere ? `<b class="${confere.trim()==='✓'?'okc':'difc'}">${confere}</b>` : ''}</td>`;
+    }
     if (k==='fornecedor_cod') return `<td>${n.fornecedor_cod ?? '<span class="cod-falta" title="CNPJ fora da Base de Fornecedores">sem cadastro</span>'}</td>`;
     const v = n[k];
     if (vit && VITAIS.includes(k) && (v==null || v==='')) cls.push('falta');
@@ -824,6 +847,7 @@ $('corpo').addEventListener('click', e => {
   const tr = td.closest('tr'); const n = notas.find(x => x.id == tr.dataset.id); if (!n) return;
   if (td.classList.contains('arq')) return abrirArquivo(n);
   if (td.dataset.k==='status') { if (pode.status()) abrirStatus(n, td); return; }
+  if (td.dataset.k==='rodopar' && n.rodopar_chave) { navigator.clipboard?.writeText(n.rodopar_chave); return toast('Chave de acesso copiada'); }
   if (td.classList.contains('ed')) editarCelula(n, td);
 });
 
@@ -960,7 +984,7 @@ $('btnExport').onclick = () => {
     'COD.': n.fornecedor_cod, 'Razão Social Fornecedor': n.razao_social_emitente,
     'Data de Emissão': n.data_emissao ? new Date(n.data_emissao+'T12:00') : null, 'Valor da NF': n.valor!=null ? Number(n.valor) : null,
     'Possui Pedido de Compra': n.possui_pedido, 'Data de Vencimento': n.data_vencimento ? new Date(n.data_vencimento+'T12:00') : null,
-    'Status': n.status, 'Observação': n.observacao, 'RODOPAR': rodopar(n),
+    'Status': n.status, 'Observação': n.observacao, 'RODOPAR': rodopar(n), 'Lançada no Rodopar em': n.rodopar_lancado_em ? new Date(n.rodopar_lancado_em+'T12:00') : null,
     'Chave de acesso': n.chave_acesso, 'Origem': n.origem, 'Lançada em': n.criado_em ? new Date(n.criado_em) : null, 'Lançada por': n.criado_por,
   }));
   const ws = XLSX.utils.json_to_sheet(linhas, { cellDates:true, dateNF:'dd/mm/yyyy' });
@@ -1167,7 +1191,7 @@ const IMP_DEST = {
   notas:        { tabela:'nf_notas', conflito:'numero,cnpj_emitente', lote:500, soNovas:true },
   qive_nfe:     { tabela:'nf_qive', conflito:'tipo,numero,cnpj_emitente', lote:1000, carimbo:true },
   qive_nfs:     { tabela:'nf_qive', conflito:'tipo,numero,cnpj_emitente', lote:1000, carimbo:true },
-  rodopar:      { tabela:'nf_rodopar', conflito:'documento,fornecedor_cod', lote:1000, carimbo:true },
+  rodopar:      { tabela:'nf_rodopar', conflito:'chave_linha', lote:1000, carimbo:true },
 };
 $('impLer').onclick = async () => {
   const f = $('impArq').files[0]; if (!f) return toast('Escolha o arquivo', true);
@@ -1214,6 +1238,8 @@ const isoLocal = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0
 $('dDia').value = isoLocal(diaUtilAnterior(new Date()));
 $('dDia').onchange = () => carregarDia();
 $('dMostrar').onchange = () => desenharDia();
+$('dTipo').onchange = () => desenharDia();
+const TIPOS_NF = ['NFE','NFS','NF','NFD','CT','CTE'];
 $('dAnt').onclick = () => { const d = new Date($('dDia').value+'T12:00'); d.setDate(d.getDate()-1); $('dDia').value = isoLocal(d); carregarDia(); };
 $('dProx').onclick = () => { const d = new Date($('dDia').value+'T12:00'); d.setDate(d.getDate()+1); $('dDia').value = isoLocal(d); carregarDia(); };
 async function carregarDia(){
@@ -1224,27 +1250,28 @@ async function carregarDia(){
 }
 const difDia = r => r.nota_id && r.valor!=null && r.nota_valor!=null ? Math.round((Number(r.valor) - Number(r.nota_valor))*100)/100 : 0;
 function desenharDia(){
-  const total = diaDados.length, fora = diaDados.filter(r => !r.nota_id).length, dif = diaDados.filter(r => difDia(r)!==0).length;
-  const naoOk = diaDados.filter(r => r.nota_id && r.nota_status!=='OK').length;
+  const base = $('dTipo').value==='nf' ? diaDados.filter(r => TIPOS_NF.includes(String(r.tipo_documento||'').toUpperCase()) || (!r.tipo_documento && r.nota_id)) : diaDados;
+  const total = base.length, fora = base.filter(r => !r.nota_id).length, dif = base.filter(r => difDia(r)!==0).length;
+  const naoOk = base.filter(r => r.nota_id && r.nota_status!=='OK').length;
   const card = (t, n, cor) => `<div style="background:${cor};border-radius:8px;padding:8px 14px"><div style="font-size:11px;text-transform:uppercase;color:#5f6368">${t}</div><div style="font-size:20px;font-weight:600">${n}</div></div>`;
   $('dResumo').innerHTML = total
     ? card('Lançadas no dia', total, '#f1f3f4') + card('Conferem com o painel', total - fora - dif, '#e6f4ea') + card('Não estão no painel', fora, fora ? '#fce8e6' : '#f1f3f4')
       + card('Valor diferente', dif, dif ? '#fef7e0' : '#f1f3f4') + card('No painel sem status OK', naoOk, naoOk ? '#fef7e0' : '#f1f3f4')
-      + `<div style="align-self:center;color:var(--muted)">Total lançado: <b>${brl(diaDados.reduce((s,r)=>s+Number(r.valor||0),0))}</b></div>`
+      + `<div style="align-self:center;color:var(--muted)">Total lançado: <b>${brl(base.reduce((s,r)=>s+Number(r.valor||0),0))}</b>${diaDados.length>base.length ? ` · ${diaDados.length-base.length} outros documentos ocultos` : ''}</div>`
     : `<div style="color:var(--muted)">Nenhum lançamento do Rodopar importado para ${dataBR($('dDia').value)}. Importe o relatório de lançamentos desse dia em <b>Importar dados</b>.</div>`;
   const m = $('dMostrar').value;
-  const lista = diaDados.filter(r => !m || (m==='fora' && !r.nota_id) || (m==='valor' && difDia(r)!==0) || (m==='status' && r.nota_id && r.nota_status!=='OK'));
+  const lista = base.filter(r => !m || (m==='fora' && !r.nota_id) || (m==='valor' && difDia(r)!==0) || (m==='status' && r.nota_id && r.nota_status!=='OK'));
   $('dBody').innerHTML = lista.map((r,i) => {
     const d = difDia(r);
-    return `<tr class="${r.nota_id?'cl':''}" data-doc="${esc(r.documento)}"><td>${esc(r.documento)}</td><td class="txt">${esc(r.fornecedor_cod)} · ${esc(r.fornecedor_nome||'')}</td><td>${brl(r.valor)}</td><td>${esc(r.usuario||'')}</td>
+    return `<tr class="${r.nota_id?'cl':''}" data-doc="${esc(r.documento)}"><td>${esc(r.documento)}</td><td>${esc(r.tipo_documento||'')}</td><td class="txt">${esc(r.fornecedor_cod)} · ${esc(r.fornecedor_nome||'')}</td><td>${brl(r.valor)}</td><td>${esc(r.usuario||'')}</td>
       <td>${r.nota_id ? chipStatus(r.nota_status,'ro') : '<b style="color:var(--bad)">não está no painel</b>'}</td><td>${r.nota_id ? brl(r.nota_valor) : ''}</td>
       <td style="${d?'color:var(--bad);font-weight:600':''}">${d ? brl(d) : (r.nota_id ? '✓' : '')}</td></tr>`;
-  }).join('') || (total ? `<tr><td colspan="7" style="padding:24px;text-align:center;color:var(--muted)">Nada nesse filtro.</td></tr>` : '');
+  }).join('') || (total ? `<tr><td colspan="8" style="padding:24px;text-align:center;color:var(--muted)">Nada nesse filtro.</td></tr>` : '');
   $('dBody').querySelectorAll('tr.cl').forEach(tr => tr.onclick = () => { irPara('notas'); $('busca').value = tr.dataset.doc; aplicar(); });
 }
 $('dExport').onclick = () => {
   if (!diaDados.length) return toast('Nada para exportar', true);
-  const ws = XLSX.utils.json_to_sheet(diaDados.map(r => ({ 'Documento': r.documento, 'COD. Fornecedor': r.fornecedor_cod, 'Fornecedor': r.fornecedor_nome,
+  const ws = XLSX.utils.json_to_sheet(diaDados.map(r => ({ 'Documento': r.documento, 'Tipo': r.tipo_documento, 'COD. Fornecedor': r.fornecedor_cod, 'Fornecedor': r.fornecedor_nome,
     'Valor Rodopar': r.valor!=null ? Number(r.valor) : null, 'Lançado por': r.usuario, 'Lançado em': r.data_lancamento ? new Date(r.data_lancamento+'T12:00') : null,
     'No painel': r.nota_id ? (r.nota_status || 'SEM STATUS') : 'NÃO ESTÁ NO PAINEL', 'Valor no painel': r.nota_valor!=null ? Number(r.nota_valor) : null, 'Diferença': difDia(r) || null })), { cellDates:true, dateNF:'dd/mm/yyyy' });
   const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Rodopar do dia');
