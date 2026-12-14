@@ -202,6 +202,7 @@
     <nav id="nav">
       <button data-aba="notas" class="ativo">Notas</button>
       <button data-aba="conferencias">Conferências <span class="badge" id="bQive">0</span></button>
+      <button data-aba="acomp">Acompanhamento</button>
       <button data-aba="cadastros" data-perm="cadastros">Cadastros</button>
     </nav>
     <div class="quem"><b id="uNome"></b> · <span id="uPerfil"></span><button id="sair">Sair</button></div>
@@ -273,6 +274,34 @@
       <div class="linha"><input type="file" id="impArq" accept=".xlsx,.xls,.csv" style="max-width:360px"><button class="btn" id="impLer">Ler arquivo</button></div>
       <div id="impAchados"></div>
       <div id="impLog" style="margin-top:10px;font-size:12.5px;color:var(--muted)"></div>
+    </div>
+  </section>
+
+  <!-- ACOMPANHAMENTO -->
+  <section id="abaAcomp" class="pagina hide">
+    <div class="secao">
+      <h2>Lançamentos por pessoa</h2>
+      <p class="sub">Quantas notas do controle cada pessoa lançou no Rodopar, por dia (data de inclusão no relatório do Rodopar). Clique num número para ver as notas.</p>
+      <div class="linha">
+        <label>De<input type="date" id="acDe"></label>
+        <label>até<input type="date" id="acAte"></label>
+        <button class="btn sm" data-p="hoje">Hoje</button><button class="btn sm" data-p="semana">Últimos 7 dias</button>
+        <button class="btn sm" data-p="mes">Este mês</button><button class="btn sm" data-p="mesant">Mês passado</button>
+        <label style="flex-direction:row;align-items:center;gap:6px;margin-left:8px"><input type="checkbox" id="acSoPainel" checked style="width:auto"> Só notas que estão no painel</label>
+        <label>Mostrar<select id="acMedida"><option value="qtd">Quantidade</option><option value="valor">Valor (R$)</option></select></label>
+        <button class="btn" id="acExport" style="margin-left:auto">Exportar Excel</button>
+      </div>
+      <div class="tab-simples" id="acPivo"></div>
+      <div id="acDetalhe" style="margin-top:14px"></div>
+    </div>
+    <div class="secao">
+      <h2>Notas por status</h2>
+      <p class="sub">Todas as notas do painel. Filtre pela data de emissão, se quiser. Clique num status para abrir as notas na grade.</p>
+      <div class="linha">
+        <label>Emissão de<input type="date" id="stDe"></label>
+        <label>até<input type="date" id="stAte"></label>
+      </div>
+      <div class="tab-simples" id="stTabela" style="max-width:720px"></div>
     </div>
   </section>
 
@@ -760,6 +789,8 @@ function irPara(a){
   $('abaNotas').style.display = a==='notas' ? 'flex' : 'none';
   $('abaConf').classList.toggle('hide', a!=='conferencias');
   $('abaCad').classList.toggle('hide', a!=='cadastros');
+  $('abaAcomp').classList.toggle('hide', a!=='acomp');
+  if (a==='acomp') { carregarAcomp(); desenharStatus(); }
   fecharPop();
   if (a==='conferencias') irConf(confAba);
   if (a==='cadastros') carregarCadastros();
@@ -1511,6 +1542,101 @@ $('maMarcar').onclick = async () => {
   } catch(e) { toast(erroMsg(e), true); }
   $('maMarcar').disabled = false;
 };
+
+/* =====================================================================
+   ACOMPANHAMENTO
+   ===================================================================== */
+let acDados = [];
+(function iniAcomp(){
+  const h = new Date(); const iso = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+  $('acDe').value = iso(new Date(h.getFullYear(), h.getMonth(), 1)); $('acAte').value = iso(h);
+  document.querySelectorAll('#abaAcomp [data-p]').forEach(b => b.onclick = () => {
+    const d = new Date(); let de = d, ate = d;
+    if (b.dataset.p==='semana') { de = new Date(d); de.setDate(d.getDate()-6); }
+    if (b.dataset.p==='mes') de = new Date(d.getFullYear(), d.getMonth(), 1);
+    if (b.dataset.p==='mesant') { de = new Date(d.getFullYear(), d.getMonth()-1, 1); ate = new Date(d.getFullYear(), d.getMonth(), 0); }
+    $('acDe').value = iso(de); $('acAte').value = iso(ate); carregarAcomp();
+  });
+  ['acDe','acAte','acSoPainel'].forEach(id => $(id).onchange = carregarAcomp);
+  $('acMedida').onchange = desenharAcomp;
+  ['stDe','stAte'].forEach(id => $(id).onchange = desenharStatus);
+})();
+
+async function carregarAcomp(){
+  $('acPivo').innerHTML = '<div class="vazio" style="padding:20px">Carregando…</div>'; $('acDetalhe').innerHTML = '';
+  const todas = [];
+  for (let de = 0; ; de += 1000) {
+    let q = sb.from('nf_rodopar_v').select('documento,fornecedor_cod,fornecedor_nome,tipo_documento,valor,data_lancamento,usuario,nota_id,nota_status,nota_fornecedor')
+      .gte('data_lancamento', $('acDe').value).lte('data_lancamento', $('acAte').value).order('data_lancamento').range(de, de+999);
+    if ($('acSoPainel').checked) q = q.not('nota_id', 'is', null);
+    const { data, error } = await q;
+    if (error) { $('acPivo').innerHTML = ''; return toast(erroMsg(error), true); }
+    todas.push(...data); if (data.length < 1000) break;
+  }
+  acDados = todas; desenharAcomp();
+}
+
+function desenharAcomp(){
+  const valor = $('acMedida').value === 'valor';
+  const dias = [...new Set(acDados.map(r => r.data_lancamento))].sort();
+  const pessoas = [...new Set(acDados.map(r => r.usuario || '(sem usuário)'))];
+  const cel = {}, totP = {}, totD = {}; let total = 0;
+  for (const r of acDados) {
+    const p = r.usuario || '(sem usuário)', d = r.data_lancamento, v = valor ? Number(r.valor||0) : 1;
+    cel[p+'|'+d] = (cel[p+'|'+d]||0) + v; totP[p] = (totP[p]||0) + v; totD[d] = (totD[d]||0) + v; total += v;
+  }
+  pessoas.sort((a,b) => totP[b] - totP[a]);
+  if (!acDados.length) { $('acPivo').innerHTML = `<div class="vazio" style="padding:24px">Nenhum lançamento no período. Importe o relatório do Rodopar em Conferências › Importar dados.</div>`; return; }
+  const fmt = v => valor ? brl(v) : v.toLocaleString('pt-BR');
+  const max = Math.max(...Object.values(cel));
+  const dd = d => { const [y,m,dia] = d.split('-'); return `${dia}/${m}`; };
+  $('acPivo').innerHTML = `<table><thead><tr><th>Usuário (Rodopar)</th>${dias.map(d => `<th style="text-align:center">${dd(d)}</th>`).join('')}<th style="text-align:right">Total</th></tr></thead><tbody>
+    ${pessoas.map(p => `<tr><td><b>${esc(p)}</b></td>${dias.map(d => { const v = cel[p+'|'+d];
+        return `<td style="text-align:center;${v ? `background:rgba(91,47,145,${0.08 + 0.42*v/max});cursor:pointer` : ''}" ${v ? `data-p="${esc(p)}" data-d="${d}"` : ''}>${v ? fmt(v) : ''}</td>`; }).join('')}
+      <td style="text-align:right;cursor:pointer" data-p="${esc(p)}"><b>${fmt(totP[p])}</b></td></tr>`).join('')}
+    <tr style="background:#f1f3f4"><td><b>Total</b></td>${dias.map(d => `<td style="text-align:center;cursor:pointer" data-d="${d}"><b>${fmt(totD[d])}</b></td>`).join('')}<td style="text-align:right"><b>${fmt(total)}</b></td></tr>
+    </tbody></table>`;
+  $('acPivo').querySelectorAll('td[data-p],td[data-d]').forEach(td => td.onclick = () => detalheAcomp(td.dataset.p, td.dataset.d));
+}
+
+function detalheAcomp(p, d){
+  const l = acDados.filter(r => (!p || (r.usuario || '(sem usuário)') === p) && (!d || r.data_lancamento === d));
+  $('acDetalhe').innerHTML = `<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px"><b>${esc(p || 'Todos')} · ${d ? dataBR(d) : 'período todo'}</b><span style="color:var(--muted)">${l.length} lançamento(s) · ${brl(l.reduce((s,r)=>s+Number(r.valor||0),0))}</span><button class="btn sm" id="acFecharDet" style="margin-left:auto">Fechar</button></div>
+    <div class="tab-simples"><table><thead><tr><th>Lançado em</th><th>Usuário</th><th>Documento</th><th>Tipo</th><th>Fornecedor</th><th>Valor</th><th>Status no painel</th></tr></thead><tbody>
+    ${l.map(r => `<tr class="${r.nota_id?'cl':''}" data-doc="${esc(r.documento)}"><td>${dataBR(r.data_lancamento)}</td><td>${esc(r.usuario||'')}</td><td>${esc(r.documento)}</td><td>${esc(r.tipo_documento||'')}</td>
+      <td class="txt">${esc(r.fornecedor_nome || r.nota_fornecedor || '')}</td><td>${brl(r.valor)}</td><td>${r.nota_id ? chipStatus(r.nota_status,'ro') : '<span class="na">não está no painel</span>'}</td></tr>`).join('')}
+    </tbody></table></div>`;
+  $('acFecharDet').onclick = () => $('acDetalhe').innerHTML = '';
+  $('acDetalhe').querySelectorAll('tr.cl').forEach(tr => tr.onclick = () => { irPara('notas'); $('busca').value = tr.dataset.doc; aplicar(); });
+  $('acDetalhe').scrollIntoView({ behavior:'smooth', block:'nearest' });
+}
+
+$('acExport').onclick = () => {
+  if (!acDados.length) return toast('Nada para exportar', true);
+  const ws = XLSX.utils.json_to_sheet(acDados.map(r => ({ 'Lançado em': r.data_lancamento ? new Date(r.data_lancamento+'T12:00') : null, 'Usuário': r.usuario,
+    'Documento': r.documento, 'Tipo': r.tipo_documento, 'COD. Fornecedor': r.fornecedor_cod, 'Fornecedor': r.fornecedor_nome, 'Valor': r.valor!=null ? Number(r.valor) : null,
+    'Status no painel': r.nota_id ? (r.nota_status || 'SEM STATUS') : 'NÃO ESTÁ NO PAINEL' })), { cellDates:true, dateNF:'dd/mm/yyyy' });
+  const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Lançamentos');
+  XLSX.writeFile(wb, `Acompanhamento_lancamentos_${$('acDe').value}_a_${$('acAte').value}.xlsx`);
+};
+
+function desenharStatus(){
+  const de = $('stDe').value, ate = $('stAte').value;
+  const base = notas.filter(n => (!de || (n.data_emissao && n.data_emissao >= de)) && (!ate || (n.data_emissao && n.data_emissao <= ate)));
+  const g = {}; base.forEach(n => { const k = n.status ?? ''; (g[k] ||= { q:0, v:0 }); g[k].q++; g[k].v += Number(n.valor||0); });
+  const ordemSt = ['', ...STATUS.map(x => x[0])];
+  const linhas = ordemSt.filter(s => g[s]);
+  const tq = base.length, tv = base.reduce((s,n)=>s+Number(n.valor||0),0);
+  $('stTabela').innerHTML = `<table><thead><tr><th>Status</th><th style="text-align:right">Quantidade</th><th style="text-align:right">%</th><th style="text-align:right">Valor</th></tr></thead><tbody>
+    ${linhas.map(s => `<tr class="cl" data-s="${esc(s)}"><td>${s ? chipStatus(s,'ro') : '<span class="st vazio ro">SEM STATUS</span>'}</td><td style="text-align:right">${g[s].q.toLocaleString('pt-BR')}</td>
+      <td style="text-align:right;color:var(--muted)">${(100*g[s].q/tq).toFixed(1).replace('.',',')}%</td><td style="text-align:right">${brl(g[s].v)}</td></tr>`).join('')}
+    <tr style="background:#f1f3f4"><td><b>Total</b></td><td style="text-align:right"><b>${tq.toLocaleString('pt-BR')}</b></td><td></td><td style="text-align:right"><b>${brl(tv)}</b></td></tr></tbody></table>`;
+  $('stTabela').querySelectorAll('tr[data-s]').forEach(tr => tr.onclick = () => {
+    const s = tr.dataset.s; statusOff = new Set(['', ...STATUS.map(x=>x[0])].filter(x => x !== s));
+    if (de || ate) filtros.data_emissao = { tipo:'data', de: de || null, ate: ate || null, meses: null }; else delete filtros.data_emissao;
+    irPara('notas'); aplicar();
+  });
+}
 
 /* =====================================================================
    CADASTROS
