@@ -239,6 +239,7 @@
       <button class="btn" data-c="qive">Qive × Painel <b id="cQive"></b></button>
       <button class="btn" data-c="rodopar">OK sem Rodopar <b id="cRod"></b></button>
       <button class="btn" data-c="cancel">Canceladas no Qive <b id="cCan"></b></button>
+      <button class="btn" data-c="pedidos">Pedidos × Painel <b id="cPed"></b></button>
       <button class="btn" data-c="importar" data-perm="cadastros">Importar dados</button>
       <span id="confAtual" style="margin-left:auto;color:var(--muted);font-size:12px"></span>
     </div>
@@ -270,9 +271,25 @@
       <div class="linha" id="dResumo" style="gap:10px"></div>
       <div class="tab-simples"><table><thead><tr><th>Documento</th><th>Tipo</th><th>Fornecedor (Rodopar)</th><th>Valor Rodopar</th><th>Lançado por</th><th>No painel</th><th>Valor no painel</th><th>Diferença</th></tr></thead><tbody id="dBody"></tbody></table></div>
     </div>
+    <div id="confPed" class="secao hide">
+      <p class="sub">Confronta o relatório <b>Listagem de Pedidos de Compra</b> do Rodopar com as notas do painel, pelo <b>nome do fornecedor + valor</b> (o relatório não traz CNPJ). Também acha somas: várias notas de um pedido, ou vários pedidos numa nota. Ao vincular, o número do pedido vai para a coluna <b>Nº Ped.</b> da nota. Reprovados e cancelados ficam de fora. Importe antes o relatório em <b>Importar dados</b>.</p>
+      <div class="linha">
+        <label>Pedidos de<input type="date" id="pDe"></label>
+        <label>até<input type="date" id="pAte"></label>
+        <label>Mostrar<select id="pModo"><option value="sug">Sugestões de vínculo</option><option value="div">Mesmo fornecedor, valor diferente</option><option value="notas">Notas sem pedido</option><option value="peds">Pedidos sem nota</option><option value="vinc">Já vinculadas</option></select></label>
+        <label style="flex:1;min-width:180px">Buscar<input id="pBusca" placeholder="fornecedor, NF ou pedido"></label>
+        <label id="pNotasTodasWrap" class="hide" style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" id="pNotasTodas" style="width:auto"> incluir DIRETA, CPZ, TARGET, NSC</label>
+        <label id="pFormWrap" style="flex-direction:row;align-items:center;gap:6px" title="Na coluna Possui Pedido de Compra"><input type="checkbox" id="pFormalizar" style="width:auto"> ao vincular, FORMALIZAR vira SIM</label>
+        <button class="btn" id="pExport">Exportar Excel</button>
+        <button class="btn pri" id="pVincular">Vincular selecionadas</button>
+      </div>
+      <div class="linha" id="pResumo" style="gap:10px"></div>
+      <div class="tab-simples"><table><thead id="pHead"></thead><tbody id="pBody"></tbody></table></div>
+      <div class="linha" style="justify-content:space-between;margin:8px 0 0;color:var(--muted);font-size:12px"><span id="pContagem"></span><span id="pAtual"></span></div>
+    </div>
     <div id="confImportar" class="secao hide">
       <h2>Importar dados</h2>
-      <p class="sub">Envie as exportações do <b>Qive/Arquivei</b> (NF-e e NFS-e), o relatório <b>Relação NF Fornecedores por Período</b> e o <b>Parceiros Comerciais</b> do Rodopar (cadastro de fornecedores), ou a planilha geral antiga. Cada aba é reconhecida pelo cabeçalho. Importar o mesmo arquivo de novo não duplica nada; notas que já estão no painel não são alteradas.</p>
+      <p class="sub">Envie as exportações do <b>Qive/Arquivei</b> (NF-e e NFS-e), o relatório <b>Relação NF Fornecedores por Período</b> o <b>Parceiros Comerciais</b> (cadastro de fornecedores) e a <b>Listagem de Pedidos de Compra</b> do Rodopar, ou a planilha geral antiga. Cada aba é reconhecida pelo cabeçalho. Importar o mesmo arquivo de novo não duplica nada; notas que já estão no painel não são alteradas.</p>
       <div id="ultForn" class="aviso" style="background:#efe8f8;color:#3b1d63;margin-bottom:10px"></div>
       <div class="linha"><input type="file" id="impArq" accept=".xlsx,.xls,.csv" style="max-width:360px"><button class="btn" id="impLer">Ler arquivo</button></div>
       <div id="impAchados"></div>
@@ -518,6 +535,13 @@ const Leitor = (() => {
               valor: [/^VLR\.? DOCUMENTO/], chave: [/^CHAVE/], lanc: [/^DT\.?$|^DT\.? INCLUSAO|^DATA INCLUSAO/], usuario: [/^USUARIO/] },
       obrig: ['doc', 'cod', 'valor'],
     },
+    pedidos: {
+      nome: 'Rodopar — Listagem de Pedidos de Compra',
+      spec: { forn: [/^FORNECEDOR$/], empresa: [/^EMPRESA$/], setor: [/^SETOR$/], filial: [/^FILIAL$/], valor: [/^VALOR$/], cond: [/^COND/],
+              pedido: [/^PEDIDO$/], req: [/^COD\.? REQUISICAO/], data: [/^DATA PEDIDO/], prev: [/^PREV/], lib: [/^LIBERADO/], aprov: [/^APROVADOR/],
+              anal: [/^ANALITICA/], obs: [/^OBSERVACAO/], usu: [/^USUARIO/], atual: [/^DATA ATUALI/], sit: [/^SITUACAO/] },
+      obrig: ['forn', 'valor', 'pedido', 'sit'],
+    },
   };
 
   const STATUS_OK = ['OK','LANÇAMENTO','VERIFICAR','PENDENTE DE PEDIDO','APROVAÇÃO','RATEIO','CONTROLADORIA',
@@ -619,7 +643,20 @@ const Leitor = (() => {
                usuario: c.usuario >= 0 ? txt(r[c.usuario]) : null };
     },
   };
+  CONV.pedidos = (r, c) => {
+    const pedido = parseInt(dig(r[c.pedido]));
+    if (isNaN(pedido) || !txt(r[c.forn])) return null;
+    const t = k => c[k] >= 0 ? txt(r[c[k]]) : null;
+    const req = c.req >= 0 ? parseInt(dig(r[c.req])) : NaN;
+    return { pedido, fornecedor: t('forn'), empresa: t('empresa'), setor: t('setor'), filial: t('filial'), valor: valor(r[c.valor]),
+             cond_pgto: t('cond') == null ? null : String(t('cond')), requisicao: isNaN(req) ? null : req,
+             data_pedido: c.data >= 0 ? data(typeof r[c.data] === 'string' ? r[c.data].trim() : r[c.data]) : null,
+             prev_entrega: c.prev >= 0 ? data(typeof r[c.prev] === 'string' ? r[c.prev].trim() : r[c.prev]) : null,
+             liberado: t('lib'), aprovador: t('aprov'), analitica: t('anal'), observacao: t('obs'), usuario: t('usu'),
+             atualizado_erp: c.atual >= 0 ? data(r[c.atual], true) : null, situacao: t('sit') };
+  };
   const CHAVE = {
+    pedidos: o => o.pedido,
     notas: o => o.numero + '|' + o.cnpj_emitente,
     fornecedores: o => o.cnpj,
     forn_rodopar: o => o.cnpj,
@@ -633,7 +670,7 @@ const Leitor = (() => {
     const achados = [];
     for (const aba of wb.SheetNames) {
       const linhas = XLSX.utils.sheet_to_json(wb.Sheets[aba], { header: 1, raw: true, defval: null });
-      for (const tipo of ['notas', 'qive_nfe', 'qive_nfs', 'rodopar', 'forn_rodopar', 'fornecedores']) {
+      for (const tipo of ['notas', 'qive_nfe', 'qive_nfs', 'rodopar', 'forn_rodopar', 'fornecedores', 'pedidos']) {
         const t = TIPOS[tipo];
         const cab = colunas(linhas, t.spec, t.obrig);
         if (!cab) continue;
@@ -666,6 +703,127 @@ const Leitor = (() => {
   return { ler, TIPOS };
 })();
 /* PARSERS-FIM */
+/* CASADOR-INICIO — confronto Pedidos de compra (Rodopar) × notas do painel, por nome do fornecedor + valor */
+const Casador = (() => {
+  const PARADAS = new Set(('LTDA SA S A ME EPP EIRELI CIA COMERCIO COMERCIAL COM IND INDUSTRIA INDUSTRIAL SERVICOS SERVICO PECAS PECA AUTO AUTOPECAS ' +
+    'TRANSPORTES TRANSPORTE LOGISTICA DISTRIBUIDORA DISTRIBUICAO DE DA DO DAS DOS E EM BRASIL MATERIAIS MATERIAL PRODUTOS EQUIPAMENTOS ' +
+    'MANUTENCAO VEICULOS CAMINHOES COMERCIO IMPORTACAO EXPORTACAO GRUPO EMPRESA LIMITADA FILIAL MATRIZ').split(' '));
+  const norm = s => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().replace(/[^A-Z0-9]+/g, ' ').trim();
+  const tokens = s => norm(s).split(' ').filter(w => w.length > 1 && !PARADAS.has(w) && !/^\d+$/.test(w));
+  const cache = new Map();
+  const tk = s => { if (!cache.has(s)) cache.set(s, tokens(s)); return cache.get(s); };
+  /** 0..1 — quanto os nomes batem (ignora LTDA, COMERCIO, PEÇAS…) */
+  function similar(a, b) {
+    if (!a || !b) return 0;
+    if (norm(a) === norm(b)) return 1;
+    const la = tk(a), lb = tk(b), A = new Set(la), B = new Set(lb);
+    if (!A.size || !B.size) return 0;
+    let i = 0, longo = false;
+    A.forEach(w => { if (B.has(w)) { i++; if (w.length >= 4) longo = true; } });
+    if (!longo) return 0;
+    // um nome curto ("D CAMINHO") só casa com outro se começarem pela mesma palavra ou dividirem boa parte das palavras
+    if (la[0] !== lb[0] && i / Math.max(A.size, B.size) < 0.34) return 0;
+    return i / Math.min(A.size, B.size);
+  }
+  const MESMO = 0.66;
+  const cent = v => Math.round(Number(v || 0) * 100);
+  const TOL = 5; // R$ 0,05
+  const dias = (a, b) => a && b ? Math.abs((new Date(a) - new Date(b)) / 864e5) : 999;
+
+  /** combinações de até `max` itens cuja soma bate com o alvo (em centavos) */
+  function combinacao(itens, alvo, max) {
+    const n = itens.length; let achou = null;
+    const vai = (ini, k, soma, esc) => {
+      if (achou) return;
+      if (k >= 2 && Math.abs(soma - alvo) <= TOL) { achou = esc.slice(); return; }
+      if (k === max || soma > alvo + TOL) return;
+      for (let i = ini; i < n && !achou; i++) { esc.push(itens[i]); vai(i + 1, k + 1, soma + itens[i].c, esc); esc.pop(); }
+    };
+    vai(0, 0, 0, []);
+    return achou;
+  }
+  /** subconjunto (qualquer tamanho) que soma o alvo — programação dinâmica em centavos */
+  function subconjunto(itens, alvo) {
+    if (itens.length < 2 || itens.length > 60) return null;
+    let estados = new Map([[0, []]]);
+    for (const it of itens) {
+      const novos = new Map(estados);
+      for (const [s, lista] of estados) {
+        const t = s + it.c;
+        if (t > alvo + TOL || novos.has(t)) continue;
+        const l = lista.concat(it);
+        if (Math.abs(t - alvo) <= TOL && l.length >= 2) return l;
+        novos.set(t, l);
+        if (novos.size > 200000) return null;
+      }
+      estados = novos;
+    }
+    return null;
+  }
+
+  /**
+   * pedidos: [{pedido, fornecedor, valor, data_pedido, situacao}]
+   * notas:   [{id, numero, razao_social_emitente, valor, data_emissao, pedido_numero, status}]
+   */
+  function casar(pedidos, notas) {
+    const ativos = pedidos.filter(p => !/REPROVADO|CANCELADO/i.test(p.situacao || '') && cent(p.valor) > 0);
+    const porNum = new Map(pedidos.map(p => [String(p.pedido), p]));
+    const usadoP = new Set(), usadaN = new Set();
+    const vinculados = [], sugestoes = [], divergentes = [];
+
+    // 1) já vinculadas (coluna Nº Pedido preenchida)
+    for (const n of notas) {
+      const nums = String(n.pedido_numero || '').split(/[^\d]+/).filter(Boolean);
+      if (!nums.length) continue;
+      usadaN.add(n.id); nums.forEach(x => usadoP.add(x));
+      vinculados.push({ notas: [n], pedidos: nums.map(x => porNum.get(x) || { pedido: x, fornecedor: '(fora do relatório importado)' }) });
+    }
+    const livresN = () => notas.filter(n => !usadaN.has(n.id) && !/^CANCEL|RECUSAR/.test(n.status || ''));
+    const livresP = () => ativos.filter(p => !usadoP.has(String(p.pedido)));
+    const cand = (n, ps) => ps.filter(p => similar(p.fornecedor, n.razao_social_emitente) >= MESMO);
+
+    // 2) 1 nota = 1 pedido (mesmo fornecedor e mesmo valor); prefere o pedido de data mais próxima
+    const pares = [];
+    for (const n of livresN()) for (const p of cand(n, livresP()))
+      if (Math.abs(cent(p.valor) - cent(n.valor)) <= TOL) pares.push({ n, p, d: dias(p.data_pedido, n.data_emissao) });
+    pares.sort((a, b) => a.d - b.d);
+    for (const { n, p } of pares) {
+      if (usadaN.has(n.id) || usadoP.has(String(p.pedido))) continue;
+      usadaN.add(n.id); usadoP.add(String(p.pedido));
+      sugestoes.push({ tipo: 'exato', notas: [n], pedidos: [p] });
+    }
+    // 3) várias notas = 1 pedido (entrega parcial / nota de produto + nota de serviço)
+    for (const p of livresP()) {
+      const ns = livresN().filter(n => similar(p.fornecedor, n.razao_social_emitente) >= MESMO && cent(n.valor) > 0 && cent(n.valor) < cent(p.valor))
+        .map(n => ({ ...n, c: cent(n.valor) })).slice(0, 14);
+      const c = ns.length >= 2 && combinacao(ns, cent(p.valor), 4);
+      if (!c) continue;
+      c.forEach(n => usadaN.add(n.id)); usadoP.add(String(p.pedido));
+      sugestoes.push({ tipo: 'soma', notas: c.map(n => notas.find(x => x.id === n.id)), pedidos: [p] });
+    }
+    // 4) 1 nota = vários pedidos (vários pedidos faturados numa nota só)
+    for (const n of livresN()) {
+      const ps = cand(n, livresP()).filter(p => cent(p.valor) < cent(n.valor)).map(p => ({ ...p, c: cent(p.valor) }));
+      const c = subconjunto(ps, cent(n.valor));
+      if (!c) continue;
+      c.forEach(p => usadoP.add(String(p.pedido))); usadaN.add(n.id);
+      sugestoes.push({ tipo: 'soma', notas: [n], pedidos: c.map(p => porNum.get(String(p.pedido))) });
+    }
+    // 5) mesmo fornecedor, valor diferente
+    for (const n of livresN()) {
+      const ps = cand(n, livresP());
+      if (ps.length) divergentes.push({ nota: n, pedidos: ps.sort((a, b) => Math.abs(a.valor - n.valor) - Math.abs(b.valor - n.valor)).slice(0, 6) });
+    }
+    const comDiv = new Set(divergentes.map(d => d.nota.id));
+    return {
+      vinculados, sugestoes, divergentes,
+      notasSem: livresN().filter(n => !comDiv.has(n.id)),
+      pedidosSem: livresP(),
+    };
+  }
+  return { casar, similar };
+})();
+/* CASADOR-FIM */
 
 </script>
 <script>
@@ -705,16 +863,17 @@ const COLS = [
   { k:'codigo_tsa',            t:'TSA',             tl:'TSA',                        p:3.6, ed:'lista', op:()=>codigosTsa(), filtro:'lista' },
   { k:'centro_custo',          t:'C. Custo',        tl:'Centro de Custo',            p:6.4, ed:'lista', op:()=>opcoes.centro_custo, filtro:'lista' },
   { k:'departamento',          t:'Departamento',    tl:'Departamento',               p:8.4, ed:'lista', op:()=>deptosPermitidos(), filtro:'lista' },
-  { k:'cnpj_emitente',         t:'CNPJ',            tl:'CNPJ do Fornecedor',         p:8, ed:'num' },
+  { k:'cnpj_emitente',         t:'CNPJ',            tl:'CNPJ do Fornecedor',         p:7.4, ed:'num' },
   { k:'fornecedor_cod',        t:'COD.',            tl:'COD.',                       p:4 },
-  { k:'razao_social_emitente', t:'Razão Social',    tl:'Razão Social Fornecedor',    p:12.4, ed:'texto', esq:true },
+  { k:'razao_social_emitente', t:'Razão Social',    tl:'Razão Social Fornecedor',    p:10.4, ed:'texto', esq:true },
   { k:'data_emissao',          t:'Emissão',         tl:'Data de Emissão',            p:6,   ed:'data' },
   { k:'valor',                 t:'Valor',           tl:'Valor da NF',                p:7,   ed:'valor', dir:true },
   { k:'possui_pedido',         t:'Pedido',          tl:'Possui Pedido de Compra',    p:5.6, ed:'combo', op:()=>opcoes.pedido, filtro:'lista' },
+  { k:'pedido_numero',         t:'Nº Ped.',         tl:'Nº do Pedido de Compra no Rodopar (Conferências › Pedidos × Painel)', p:4.4, ed:'texto' },
   { k:'data_vencimento',       t:'Venc.',           tl:'Data de Vencimento',         p:5.6, ed:'data' },
   { k:'status',                t:'Status',          tl:'Status',                     p:8.4, ed:'status', filtro:'lista' },
-  { k:'observacao',            t:'Obs.',            tl:'Observação',                 p:5,   ed:'texto', esq:true },
-  { k:'rodopar',               t:'Rodopar',         tl:'RODOPAR (chave de acesso enquanto aguarda manifestação)', p:8, filtro:'lista' },
+  { k:'observacao',            t:'Obs.',            tl:'Observação',                 p:4,   ed:'texto', esq:true },
+  { k:'rodopar',               t:'Rodopar',         tl:'RODOPAR (chave de acesso enquanto aguarda manifestação)', p:7.2, filtro:'lista' },
   { k:'arquivo',               t:'📄',              tl:'Arquivo da nota',            p:1.8 },
 ];
 
@@ -1190,7 +1349,7 @@ $('btnExport').onclick = () => {
     'Centro de Custo': n.centro_custo, 'Departamento': n.departamento, 'CNPJ do Fornecedor': n.cnpj_emitente ? Number(n.cnpj_emitente) : '',
     'COD.': n.fornecedor_cod, 'Razão Social Fornecedor': n.razao_social_emitente,
     'Data de Emissão': n.data_emissao ? new Date(n.data_emissao+'T12:00') : null, 'Valor da NF': n.valor!=null ? Number(n.valor) : null,
-    'Possui Pedido de Compra': n.possui_pedido, 'Data de Vencimento': n.data_vencimento ? new Date(n.data_vencimento+'T12:00') : null,
+    'Possui Pedido de Compra': n.possui_pedido, 'Nº Pedido': n.pedido_numero, 'Data de Vencimento': n.data_vencimento ? new Date(n.data_vencimento+'T12:00') : null,
     'Status': n.status, 'Observação': n.observacao, 'RODOPAR': rodopar(n), 'Lançada no Rodopar em': n.rodopar_lancado_em ? new Date(n.rodopar_lancado_em+'T12:00') : null,
     'Chave de acesso': n.chave_acesso, 'Origem': n.origem, 'Lançada em': n.criado_em ? new Date(n.criado_em) : null, 'Lançada por': n.criado_por,
   }));
@@ -1299,9 +1458,11 @@ function irConf(c){
   if (c==='importar' && !pode.cadastros()) c = 'qive';
   confAba = c;
   document.querySelectorAll('#confBotoes [data-c]').forEach(b => b.classList.toggle('pri', b.dataset.c===c));
-  $('confLista').classList.toggle('hide', c==='importar' || c==='dia');
+  $('confLista').classList.toggle('hide', c==='importar' || c==='dia' || c==='pedidos');
   $('confDia').classList.toggle('hide', c!=='dia');
+  $('confPed').classList.toggle('hide', c!=='pedidos');
   if (c==='dia') { atualizacaoDados(); return carregarDia(); }
+  if (c==='pedidos') { $('confImportar').classList.add('hide'); atualizacaoDados(); return carregarPed(); }
   $('confImportar').classList.toggle('hide', c!=='importar');
   atualizacaoDados();
   if (c==='importar') return;
@@ -1407,7 +1568,7 @@ function exportarConf(){
 
 // ---------- importação
 let impAchados = [];
-const IMP_ORDEM = ['fornecedores','forn_rodopar','notas','qive_nfe','qive_nfs','rodopar'];
+const IMP_ORDEM = ['fornecedores','forn_rodopar','notas','qive_nfe','qive_nfs','rodopar','pedidos'];
 const IMP_DEST = {
   fornecedores: { tabela:'nf_fornecedores', conflito:'cnpj', lote:1000 },
   forn_rodopar: { tabela:'nf_fornecedores', conflito:'cnpj', lote:1000 },
@@ -1415,6 +1576,7 @@ const IMP_DEST = {
   qive_nfe:     { tabela:'nf_qive', conflito:'tipo,numero,cnpj_emitente', lote:1000, carimbo:true },
   qive_nfs:     { tabela:'nf_qive', conflito:'tipo,numero,cnpj_emitente', lote:1000, carimbo:true },
   rodopar:      { tabela:'nf_rodopar', conflito:'chave_linha', lote:1000, carimbo:true },
+  pedidos:      { tabela:'nf_pedidos', conflito:'pedido', lote:1000, carimbo:true },
 };
 $('impLer').onclick = async () => {
   const f = $('impArq').files[0]; if (!f) return toast('Escolha o arquivo', true);
@@ -1451,6 +1613,7 @@ async function importarSelecionadas(){
       const { count } = await sb.from('nf_manifestacao_pendente').select('chave_acesso', { count:'exact', head:true });
       if (count) log.push(`🔑 ${count.toLocaleString('pt-BR')} chave(s) aguardando manifestação — botão "Chaves para manifestação" na aba Notas`);
     }
+    if (sel.some(a => a.tipo==='pedidos')) log.push('🧾 Pedidos importados — confira em Conferências › Pedidos × Painel');
     const fr = sel.find(a => a.tipo==='forn_rodopar' && a.ultimo);
     if (fr) {
       const { data: atual } = await sb.from('nf_parametros').select('valor').eq('chave','forn_rodopar_ultimo').maybeSingle();
@@ -1513,6 +1676,157 @@ $('dExport').onclick = () => {
   const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Rodopar do dia');
   XLSX.writeFile(wb, `Rodopar_${$('dDia').value}.xlsx`);
 };
+
+/* =====================================================================
+   PEDIDOS × PAINEL — relatório "Listagem de Pedidos de Compra" do Rodopar
+   ===================================================================== */
+let pedRes = null, pedLista = [], pedPedidos = [], pedNotas = [];
+const PED_SEM = ['SIM','FORMALIZAR',null,''];   // notas que deveriam ter pedido
+const PED_MODOS = {
+  sug:  'Sugestões de vínculo',
+  div:  'Mesmo fornecedor, valor diferente',
+  notas:'Notas sem pedido',
+  peds: 'Pedidos sem nota',
+  vinc: 'Já vinculadas',
+};
+(function iniciarPed(){
+  const hoje = new Date(), ini = new Date(hoje.getFullYear(), hoje.getMonth()-1, 1);
+  $('pDe').value = isoLocal(ini); $('pAte').value = isoLocal(hoje);
+  ['pDe','pAte'].forEach(id => $(id).onchange = carregarPed);
+  ['pModo','pNotasTodas'].forEach(id => $(id).onchange = desenharPed);
+  $('pBusca').oninput = () => { clearTimeout(iniciarPed._t); iniciarPed._t = setTimeout(desenharPed, 250); };
+  $('pVincular').onclick = vincularSelecionadas;
+  $('pExport').onclick = exportarPed;
+})();
+async function todasLinhas(q){
+  const out = [];
+  for (let i=0; ; i+=1000) { const { data, error } = await q().range(i, i+999); if (error) throw error; out.push(...data); if (data.length < 1000) break; }
+  return out;
+}
+const somaDias = (iso, n) => { const d = new Date(iso+'T12:00'); d.setDate(d.getDate()+n); return isoLocal(d); };
+async function carregarPed(){
+  const de = $('pDe').value, ate = $('pAte').value;
+  if (!de || !ate) return;
+  $('pResumo').innerHTML = '<div style="color:var(--muted)">Carregando…</div>'; $('pBody').innerHTML = '';
+  try {
+    const [peds, nts, ult] = await Promise.all([
+      todasLinhas(() => sb.from('nf_pedidos').select('*').gte('data_pedido', de).lte('data_pedido', ate).order('pedido')),
+      // notas podem sair antes do pedido (formalizar) ou depois (entrega): janela maior que o período dos pedidos
+      todasLinhas(() => sb.from('nf_notas_v').select('id,numero,tipo,razao_social_emitente,cnpj_emitente,valor,data_emissao,possui_pedido,pedido_numero,status,departamento,lote_id')
+        .is('lote_id', null).gte('data_emissao', somaDias(de, -45)).lte('data_emissao', somaDias(ate, 60)).order('id')),
+      sb.from('nf_pedidos').select('importado_em').order('importado_em', {ascending:false}).limit(1),
+    ]);
+    pedPedidos = peds; pedNotas = nts;
+    $('pAtual').textContent = ult.data?.[0] ? `Pedidos importados em ${dataHoraBR(ult.data[0].importado_em)}` : 'Nenhum relatório de pedidos importado ainda';
+    pedRes = Casador.casar(peds, nts);
+    $('cPed').textContent = pedRes.sugestoes.length || '';
+    desenharPed();
+  } catch(e) { pedRes = null; $('pResumo').innerHTML = ''; toast(erroMsg(e), true); }
+}
+const pedTxt = p => `${p.pedido}`;
+function notaCurta(n){ return `<div><b>${esc(n.numero)}</b> · ${dataBR(n.data_emissao)} · ${brl(n.valor)} <span class="orig">${esc(n.possui_pedido||'—')}</span> ${chipStatus(n.status,'ro')}</div>`; }
+function pedCurto(p){ return `<div><b>${esc(p.pedido)}</b> · ${dataBR(p.data_pedido)} · ${brl(p.valor)} <span class="orig">${esc(p.situacao||'')}</span></div>`; }
+function desenharPed(){
+  if (!pedRes) return;
+  const de = $('pDe').value, ate = $('pAte').value, modo = $('pModo').value;
+  const b = norm($('pBusca').value.trim());
+  const notaNoPeriodo = n => n.data_emissao >= de && n.data_emissao <= ate;
+  const notasSem = pedRes.notasSem.filter(n => notaNoPeriodo(n) && ($('pNotasTodas').checked || PED_SEM.includes(n.possui_pedido ?? null)));
+  const n = { sug: pedRes.sugestoes.length, div: pedRes.divergentes.length, notas: notasSem.length, peds: pedRes.pedidosSem.length, vinc: pedRes.vinculados.length };
+  const card = (k, cor) => `<div data-m="${k}" style="background:${modo===k?'#e9dff7':cor};border-radius:8px;padding:8px 14px;cursor:pointer;${modo===k?'outline:2px solid var(--roxo)':''}"><div style="font-size:11px;text-transform:uppercase;color:#5f6368">${PED_MODOS[k]}</div><div style="font-size:20px;font-weight:600">${n[k]}</div></div>`;
+  $('pResumo').innerHTML = card('sug','#e6f4ea') + card('div','#fef7e0') + card('notas','#fce8e6') + card('peds','#f1f3f4') + card('vinc','#f1f3f4')
+    + `<div style="align-self:center;color:var(--muted)">${pedPedidos.length} pedido(s) no período · ${pedPedidos.filter(p => /REPROVADO|CANCELADO/i.test(p.situacao||'')).length} reprovados/cancelados ficam de fora</div>`;
+  $('pResumo').querySelectorAll('[data-m]').forEach(d => d.onclick = () => { $('pModo').value = d.dataset.m; desenharPed(); });
+  $('pNotasTodasWrap').classList.toggle('hide', modo!=='notas');
+  $('pVincular').classList.toggle('hide', modo!=='sug' || !pode.editar());
+  $('pFormWrap').classList.toggle('hide', !['sug','div'].includes(modo) || !pode.editar());
+  const casa = (...txts) => !b || txts.some(t => norm(t).includes(b));
+  let head, linhas;
+  if (modo==='sug') {
+    pedLista = pedRes.sugestoes.filter(s => casa(s.notas[0].razao_social_emitente, s.pedidos[0].fornecedor, ...s.notas.map(x=>x.numero), ...s.pedidos.map(pedTxt)));
+    head = '<tr><th><input type="checkbox" id="pTodos" checked style="width:auto"></th><th>Como bateu</th><th>Fornecedor (painel)</th><th>Nota(s)</th><th>Fornecedor (pedido)</th><th>Pedido(s)</th></tr>';
+    linhas = pedLista.map((s,i) => `<tr><td><input type="checkbox" data-sel="${i}" checked style="width:auto"></td>
+      <td>${s.tipo==='exato' ? '<span style="color:var(--ok,#137333);font-weight:600">mesmo valor</span>' : `<span style="color:#b06000;font-weight:600">soma (${s.notas.length} nota${s.notas.length>1?'s':''} × ${s.pedidos.length} pedido${s.pedidos.length>1?'s':''})</span>`}</td>
+      <td class="txt">${esc(s.notas[0].razao_social_emitente)}</td><td>${s.notas.map(notaCurta).join('')}</td>
+      <td class="txt">${esc(s.pedidos[0].fornecedor)}</td><td>${s.pedidos.length>4 ? s.pedidos.slice(0,3).map(pedCurto).join('') + `<div class="orig">+ ${s.pedidos.length-3} pedidos · total ${brl(s.pedidos.reduce((t,p)=>t+Number(p.valor),0))}</div>` : s.pedidos.map(pedCurto).join('')}</td></tr>`);
+  } else if (modo==='div') {
+    pedLista = pedRes.divergentes.filter(d => casa(d.nota.razao_social_emitente, d.nota.numero, ...d.pedidos.map(p=>p.fornecedor), ...d.pedidos.map(pedTxt)));
+    head = '<tr><th>Nota</th><th>Fornecedor (painel)</th><th>Valor da nota</th><th>Pedidos do mesmo fornecedor sem nota — clique para vincular</th></tr>';
+    linhas = pedLista.map((d,i) => `<tr><td>${notaCurta(d.nota)}</td><td class="txt">${esc(d.nota.razao_social_emitente)}</td><td>${brl(d.nota.valor)}</td>
+      <td class="txt">${d.pedidos.map(p => `<button class="btn sm" ${pode.editar()?'':'disabled'} data-div="${i}" data-ped="${p.pedido}" title="${esc(p.fornecedor)} · ${esc(p.observacao||'')}">${p.pedido} · ${brl(p.valor)} <span class="orig">${dataBR(p.data_pedido)} · dif. ${brl(Number(d.nota.valor)-Number(p.valor))}</span></button>`).join(' ')}</td></tr>`);
+  } else if (modo==='notas') {
+    pedLista = notasSem.filter(x => casa(x.razao_social_emitente, x.numero, x.departamento));
+    head = '<tr><th>Status</th><th>NF</th><th>Fornecedor</th><th>Emissão</th><th>Valor</th><th>Possui pedido</th><th>Departamento</th></tr>';
+    linhas = pedLista.map(x => `<tr class="cl" data-nf="${esc(x.numero)}"><td>${chipStatus(x.status,'ro')}</td><td>${esc(x.numero)}</td><td class="txt">${esc(x.razao_social_emitente)}</td><td>${dataBR(x.data_emissao)}</td><td>${brl(x.valor)}</td><td>${esc(x.possui_pedido||'—')}</td><td>${esc(x.departamento||'')}</td></tr>`);
+  } else if (modo==='peds') {
+    pedLista = pedRes.pedidosSem.filter(p => casa(p.fornecedor, pedTxt(p), p.setor, p.observacao, p.usuario));
+    head = '<tr><th>Pedido</th><th>Situação</th><th>Data</th><th>Fornecedor</th><th>Valor</th><th>Setor</th><th>Filial</th><th>Analítica</th><th>Observação</th><th>Usuário</th></tr>';
+    linhas = pedLista.map(p => `<tr><td><b>${p.pedido}</b></td><td>${esc(p.situacao||'')}</td><td>${dataBR(p.data_pedido)}</td><td class="txt">${esc(p.fornecedor)}</td><td>${brl(p.valor)}</td><td>${esc(p.setor||'')}</td><td>${esc(p.filial||'')}</td><td>${esc(p.analitica||'')}</td><td class="txt">${esc(p.observacao||'')}</td><td>${esc(p.usuario||'')}</td></tr>`);
+  } else {
+    pedLista = pedRes.vinculados.filter(v => casa(v.notas[0].razao_social_emitente, v.notas[0].numero, ...v.pedidos.map(pedTxt)));
+    head = '<tr><th>Nota</th><th>Fornecedor</th><th>Pedido(s)</th><th>Diferença</th><th></th></tr>';
+    linhas = pedLista.map((v,i) => { const dif = Number(v.notas[0].valor||0) - v.pedidos.reduce((t,p)=>t+Number(p.valor||0),0);
+      return `<tr><td>${notaCurta(v.notas[0])}</td><td class="txt">${esc(v.notas[0].razao_social_emitente)}</td><td>${v.pedidos.map(p => p.valor!=null ? pedCurto(p) : `<div><b>${esc(p.pedido)}</b> <span class="orig">fora do período/relatório</span></div>`).join('')}</td>
+        <td style="${Math.abs(dif)>0.05 && v.pedidos.every(p=>p.valor!=null)?'color:var(--bad);font-weight:600':''}">${v.pedidos.every(p=>p.valor!=null) ? (Math.abs(dif)>0.05 ? brl(dif) : '✓') : ''}</td>
+        <td>${pode.editar() ? `<button class="btn sm" data-desv="${i}">desvincular</button>` : ''}</td></tr>`; });
+  }
+  $('pHead').innerHTML = head;
+  $('pBody').innerHTML = linhas.join('') || `<tr><td colspan="10" style="padding:30px;text-align:center;color:var(--muted)">Nada aqui.</td></tr>`;
+  $('pContagem').textContent = `${pedLista.length} item(ns)`;
+  if (modo==='sug') $('pTodos').onchange = e => $('pBody').querySelectorAll('[data-sel]').forEach(c => c.checked = e.target.checked);
+  $('pBody').querySelectorAll('tr.cl').forEach(tr => tr.onclick = () => { irPara('notas'); $('busca').value = tr.dataset.nf; aplicar(); });
+  $('pBody').querySelectorAll('[data-div]').forEach(bt => bt.onclick = async () => {
+    const d = pedLista[+bt.dataset.div], p = d.pedidos.find(x => String(x.pedido)===bt.dataset.ped);
+    if (!confirm(`Vincular a NF ${d.nota.numero} (${brl(d.nota.valor)}) ao pedido ${p.pedido} (${brl(p.valor)})?\nDiferença: ${brl(Number(d.nota.valor)-Number(p.valor))}`)) return;
+    await gravarVinculos([{ notas:[d.nota], pedidos:[p] }]);
+  });
+  $('pBody').querySelectorAll('[data-desv]').forEach(bt => bt.onclick = async () => {
+    const v = pedLista[+bt.dataset.desv];
+    if (!confirm(`Tirar o pedido da NF ${v.notas[0].numero}?`)) return;
+    const { error } = await sb.from('nf_notas').update({ pedido_numero: null }).eq('id', v.notas[0].id);
+    if (error) return toast(erroMsg(error), true);
+    toast('Pedido removido da nota.'); carregarPed(); carregarNotas();
+  });
+}
+async function gravarVinculos(grupos){
+  const trocar = $('pFormalizar').checked;
+  const upd = [];
+  for (const g of grupos) for (const n of g.notas) {
+    const nums = g.pedidos.map(p => String(p.pedido));
+    const atuais = String(n.pedido_numero||'').split(/[^\d]+/).filter(Boolean);
+    const o = { pedido_numero: [...new Set([...atuais, ...nums])].join(', ') };
+    if (trocar && (n.possui_pedido==='FORMALIZAR' || !n.possui_pedido)) o.possui_pedido = 'SIM';
+    upd.push([n.id, o]);
+  }
+  let ok = 0, erro = null;
+  for (let i=0; i<upd.length; i+=20) {
+    const r = await Promise.all(upd.slice(i,i+20).map(([id,o]) => sb.from('nf_notas').update(o).eq('id', id)));
+    r.forEach(x => x.error ? (erro = x.error) : ok++);
+  }
+  if (erro) toast(`${ok} nota(s) vinculadas; erro em outras: ${erroMsg(erro)}`, true); else toast(`${ok} nota(s) vinculadas ao pedido.`);
+  await carregarPed(); carregarNotas();
+}
+async function vincularSelecionadas(){
+  const sel = [...$('pBody').querySelectorAll('[data-sel]:checked')].map(c => pedLista[+c.dataset.sel]);
+  if (!sel.length) return toast('Marque as sugestões que quer vincular', true);
+  const qtd = sel.reduce((t,s)=>t+s.notas.length,0);
+  if (!confirm(`Gravar o número do pedido em ${qtd} nota(s)?` + ($('pFormalizar').checked ? '\nAs que estão como FORMALIZAR ou em branco em "Possui pedido" passam para SIM.' : ''))) return;
+  $('pVincular').disabled = true;
+  await gravarVinculos(sel);
+  $('pVincular').disabled = false;
+}
+function exportarPed(){
+  if (!pedRes) return toast('Nada para exportar', true);
+  const d = v => v ? new Date(String(v).slice(0,10)+'T12:00') : null, num = v => v==null ? null : Number(v);
+  const wb = XLSX.utils.book_new();
+  const aba = (nome, linhas) => { if (linhas.length) XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(linhas, { cellDates:true, dateNF:'dd/mm/yyyy' }), nome); };
+  aba('Sugestões', pedRes.sugestoes.flatMap(s => s.notas.map(n => ({ 'Como bateu': s.tipo==='exato' ? 'mesmo valor' : 'soma', 'NF': n.numero, 'Fornecedor': n.razao_social_emitente, 'Emissão': d(n.data_emissao), 'Valor NF': num(n.valor), 'Possui pedido': n.possui_pedido, 'Status': n.status, 'Pedido(s)': s.pedidos.map(p=>p.pedido).join(', '), 'Valor pedido(s)': s.pedidos.reduce((t,p)=>t+Number(p.valor),0) }))));
+  aba('Valor diferente', pedRes.divergentes.map(x => ({ 'NF': x.nota.numero, 'Fornecedor': x.nota.razao_social_emitente, 'Emissão': d(x.nota.data_emissao), 'Valor NF': num(x.nota.valor), 'Possui pedido': x.nota.possui_pedido, 'Pedidos do fornecedor': x.pedidos.map(p => `${p.pedido} (${brl(p.valor)})`).join(' ; ') })));
+  aba('Notas sem pedido', pedRes.notasSem.filter(n => n.data_emissao >= $('pDe').value && n.data_emissao <= $('pAte').value).map(n => ({ 'NF': n.numero, 'Fornecedor': n.razao_social_emitente, 'Emissão': d(n.data_emissao), 'Valor': num(n.valor), 'Possui pedido': n.possui_pedido, 'Status': n.status, 'Departamento': n.departamento })));
+  aba('Pedidos sem nota', pedRes.pedidosSem.map(p => ({ 'Pedido': p.pedido, 'Situação': p.situacao, 'Data': d(p.data_pedido), 'Fornecedor': p.fornecedor, 'Valor': num(p.valor), 'Setor': p.setor, 'Filial': p.filial, 'Analítica': p.analitica, 'Observação': p.observacao, 'Usuário': p.usuario })));
+  if (!wb.SheetNames.length) return toast('Nada para exportar', true);
+  XLSX.writeFile(wb, `Pedidos_x_Painel_${$('pDe').value}_a_${$('pAte').value}.xlsx`);
+}
 
 /* =====================================================================
    LOTES
