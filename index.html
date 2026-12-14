@@ -761,6 +761,7 @@ function passaFiltros(n){
   if (statusOff.has(n.status ?? '')) return false;
   for (const [k, set] of Object.entries(filtros)) {
     if (set && set.tipo==='data') { if (!passaData(n[k], set)) return false; }
+    else if (set && set.tipo==='cad') { if ((n.fornecedor_cod == null) !== (set.v==='sem')) return false; }
     else if (set instanceof Set) { if (!set.has(String(valorDe(n,k) ?? ''))) return false; }
     else if (set && !norm(textoCelula(n,k)).includes(norm(set))) return false;
   }
@@ -974,6 +975,22 @@ function abrirFiltro(k, th){
   const pop = document.createElement('div'); pop.className = 'pop pop-filtro';
   let html = `<div class="ordena"><button class="btn sm" data-o="1">Ordenar A → Z</button><button class="btn sm" data-o="-1">Z → A</button></div>`;
   if (c.ed==='data') return abrirFiltroData(k, th, pop, html);
+  if (k==='fornecedor_cod') {
+    const sem = notas.filter(n => n.fornecedor_cod == null).length, atual = filtros[k];
+    html += `<div style="font-size:12px;font-weight:600;margin:4px 0">Cadastro do fornecedor</div>
+      <div class="ordena"><button class="btn sm ${atual?.v==='sem'?'pri':''}" data-cad="sem">Só sem cadastro (${sem.toLocaleString('pt-BR')})</button>
+      <button class="btn sm ${atual?.v==='com'?'pri':''}" data-cad="com">Só com cadastro</button></div>
+      <input placeholder="Código contém…" id="fTexto" style="width:100%" value="${esc(typeof atual==='string' ? atual : '')}">
+      <div class="acoes" style="justify-content:flex-end"><button class="btn sm" id="fLimpar">Limpar filtro</button><button class="btn sm pri" id="fOk">OK</button></div>`;
+    pop.innerHTML = html;
+    pop.querySelectorAll('[data-o]').forEach(b => b.onclick = () => { ordem = { k, dir: +b.dataset.o }; fecharPop(); aplicar(); });
+    pop.querySelectorAll('[data-cad]').forEach(b => b.onclick = () => { filtros[k] = { tipo:'cad', v: b.dataset.cad }; fecharPop(); aplicar(); });
+    pop.querySelector('#fLimpar').onclick = () => { delete filtros[k]; fecharPop(); aplicar(); };
+    pop.querySelector('#fOk').onclick = () => { const t = pop.querySelector('#fTexto').value.trim(); t ? filtros[k] = t : delete filtros[k]; fecharPop(); aplicar(); };
+    pop.addEventListener('keydown', e => { if (e.key==='Enter') pop.querySelector('#fOk').click(); });
+    posicionar(pop, th); pop.querySelector('#fTexto').focus();
+    return;
+  }
   if (c.filtro==='lista') {
     const base = notas.filter(n => { const f = filtros[k]; delete filtros[k]; const ok = passaFiltros(n); if (f) filtros[k] = f; return ok; });
     const cont = new Map(); base.forEach(n => { const v = String(valorDe(n,k) ?? ''); cont.set(v, (cont.get(v)||0)+1); });
