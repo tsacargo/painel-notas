@@ -591,7 +591,11 @@ const Leitor = (() => {
                etiqueta1: et1, etiqueta2: et2, data_cancelamento: null };
     },
     qive_nfs(r, c) {
-      const numero = semZ(r[c.numero]), emit = semZ(r[c.emitente]);
+      // NFS-e no padrão nacional vem como 2600000038212 / 2026000000020: o número da nota é o final (38212 / 20)
+      let numero = semZ(r[c.numero]);
+      const nac = numero.match(/^(?:20)?\d{2}0{3,}(\d+)$/);
+      if (nac && numero.length >= 12) numero = nac[1];
+      const emit = semZ(r[c.emitente]);
       if (!numero || !emit) return null;
       return { tipo: 'NFS', numero, cnpj_emitente: emit, razao_social: txt(r[c.razao]), cnpj_tomador: c.tomador >= 0 ? cnpj14(r[c.tomador]) : null,
                data_emissao: data(r[c.emissao]), valor: valor(r[c.valor]), chave_acesso: null, etiqueta1: null, etiqueta2: null,
