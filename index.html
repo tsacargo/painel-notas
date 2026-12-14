@@ -4,136 +4,171 @@
 <meta charset="UTF-8">
 <meta name="google" content="notranslate">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Painel de Notas Fiscais · TSA</title>
+<title>Controle de Notas Fiscais · TSA</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <style>
   :root{
-    --bg:#f4f5f7; --card:#fff; --ink:#1c2430; --muted:#6b7684; --line:#e3e6ea;
-    --brand:#0f4c81; --brand-2:#e8f0f8;
-    --ok:#1f8a4c; --ok-bg:#e6f4ec; --warn:#b7791f; --warn-bg:#fdf3e1;
-    --bad:#c0392b; --bad-bg:#fbe9e7; --info:#2b6cb0; --info-bg:#e6effa; --gray-bg:#eef0f2;
+    --roxo:#5b2f91; --roxo-2:#6f42a8; --roxo-claro:#efe8f8;
+    --bg:#f6f6f8; --ink:#202124; --muted:#6b6f76; --line:#e2e3e6; --cell:#dadce0;
+    --falta:#fff4c2; --novo:#e6f4ea; --bad:#c5221f; --ok:#188038;
   }
   *{box-sizing:border-box}
-  body{margin:0;font:14px/1.45 "Segoe UI",system-ui,-apple-system,Roboto,sans-serif;background:var(--bg);color:var(--ink)}
-  button,input,select,textarea{font:inherit}
+  html,body{height:100%}
+  body{margin:0;font:13px/1.35 Roboto,"Segoe UI",system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--ink)}
+  button,input,select,textarea{font:inherit;color:inherit}
   .hide{display:none!important}
 
   /* login */
-  #login{min-height:100vh;display:grid;place-items:center;padding:20px}
-  .login-box{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:32px;width:100%;max-width:380px}
-  .login-box h1{margin:0 0 4px;font-size:20px}
-  .login-box p{margin:0 0 20px;color:var(--muted)}
+  #login{min-height:100vh;display:grid;place-items:center;padding:20px;background:linear-gradient(160deg,var(--roxo) 0,#3b1d63 100%)}
+  .login-box{background:#fff;border-radius:12px;padding:32px;width:100%;max-width:380px;box-shadow:0 10px 40px rgba(0,0,0,.25)}
+  .login-box h1{margin:0 0 4px;font-size:20px;color:var(--roxo)}
+  .login-box p{margin:0 0 18px;color:var(--muted)}
+  .login-box label{display:block;font-size:12px;color:var(--muted);margin-bottom:12px}
+  .login-box input{width:100%;margin-top:4px}
 
-  /* layout */
-  header{background:var(--brand);color:#fff;display:flex;align-items:center;gap:20px;padding:0 24px;height:56px;position:sticky;top:0;z-index:20}
-  header h1{font-size:16px;margin:0;font-weight:600;white-space:nowrap}
-  nav{display:flex;gap:4px;flex:1;overflow-x:auto}
-  nav button{background:none;border:0;color:#cfe0f0;padding:8px 14px;border-radius:6px;cursor:pointer;white-space:nowrap}
-  nav button.ativo,nav button:hover{background:rgba(255,255,255,.14);color:#fff}
-  nav .badge{background:#fff;color:var(--brand);border-radius:10px;padding:0 7px;font-size:12px;margin-left:6px;font-weight:600}
-  .quem{font-size:13px;color:#cfe0f0;white-space:nowrap}
-  .quem b{color:#fff}
-  .quem button{margin-left:10px;background:none;border:1px solid rgba(255,255,255,.4);color:#fff;border-radius:6px;padding:4px 10px;cursor:pointer}
-  main{padding:20px 24px;max-width:1500px;margin:0 auto}
-
-  /* kpis */
-  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:16px}
-  .kpi{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px;cursor:pointer}
-  .kpi:hover{border-color:var(--brand)}
-  .kpi .rot{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.03em}
-  .kpi .num{font-size:22px;font-weight:600;margin-top:2px}
-  .kpi .val{color:var(--muted);font-size:13px}
-
-  /* filtros */
-  .filtros{display:flex;flex-wrap:wrap;gap:8px;align-items:end;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:12px}
-  .filtros label{display:flex;flex-direction:column;font-size:12px;color:var(--muted);gap:3px}
-  .filtros .grow{flex:1;min-width:200px}
-  input,select,textarea{border:1px solid #cfd5dc;border-radius:6px;padding:7px 9px;background:#fff;color:var(--ink);width:100%}
-  input:focus,select:focus,textarea:focus{outline:2px solid var(--brand-2);border-color:var(--brand)}
-  input:disabled,select:disabled,textarea:disabled{background:#f6f7f8;color:#4a5562}
-
-  .btn{border:1px solid #cfd5dc;background:#fff;border-radius:6px;padding:7px 14px;cursor:pointer;white-space:nowrap}
-  .btn:hover{background:#f6f7f8}
-  .btn.pri{background:var(--brand);border-color:var(--brand);color:#fff}
-  .btn.pri:hover{background:#0c3e69}
-  .btn.ok{background:var(--ok);border-color:var(--ok);color:#fff}
-  .btn.bad{background:#fff;border-color:var(--bad);color:var(--bad)}
-  .btn.sm{padding:4px 10px;font-size:13px}
+  input,select,textarea{border:1px solid #c9ccd1;border-radius:6px;padding:6px 8px;background:#fff}
+  input:focus,select:focus,textarea:focus{outline:2px solid var(--roxo-claro);border-color:var(--roxo-2)}
+  .btn{border:1px solid #c9ccd1;background:#fff;border-radius:6px;padding:6px 12px;cursor:pointer;white-space:nowrap}
+  .btn:hover{background:#f1f3f4}
+  .btn.pri{background:var(--roxo);border-color:var(--roxo);color:#fff}
+  .btn.pri:hover{background:#4a2477}
+  .btn.grande{padding:8px 16px;font-weight:500}
+  .btn.bad{color:var(--bad);border-color:#f1b5b3}
+  .btn.sm{padding:3px 9px;font-size:12px}
   .btn:disabled{opacity:.5;cursor:not-allowed}
 
-  /* tabela */
-  .tabela-wrap{background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:auto}
-  table{border-collapse:collapse;width:100%}
-  th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
-  th{background:#fafbfc;font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.03em;position:sticky;top:0}
-  tbody tr{cursor:pointer}
-  tbody tr:hover{background:#f7f9fb}
-  td.num{text-align:right;font-variant-numeric:tabular-nums}
-  td.txt{white-space:normal;min-width:220px}
-  .vazio{padding:40px;text-align:center;color:var(--muted)}
-  .rodape-tab{display:flex;justify-content:space-between;align-items:center;padding:10px 4px;color:var(--muted);font-size:13px}
-  .falta{color:var(--warn);font-size:12px}
+  /* topo */
+  .app{display:flex;flex-direction:column;height:100vh}
+  header{background:var(--roxo);color:#fff;display:flex;align-items:center;gap:18px;padding:0 16px;height:48px;flex:none}
+  header h1{font-size:15px;margin:0;font-weight:600;white-space:nowrap}
+  nav{display:flex;gap:2px;flex:1}
+  nav button{background:none;border:0;color:#ddd0f0;padding:6px 12px;border-radius:6px;cursor:pointer}
+  nav button.ativo,nav button:hover{background:rgba(255,255,255,.15);color:#fff}
+  nav .badge{background:#fff;color:var(--roxo);border-radius:9px;padding:0 6px;font-size:11px;margin-left:5px;font-weight:600}
+  .quem{font-size:12px;color:#ddd0f0;white-space:nowrap}
+  .quem b{color:#fff}
+  .quem button{margin-left:8px;background:none;border:1px solid rgba(255,255,255,.45);color:#fff;border-radius:6px;padding:3px 9px;cursor:pointer}
 
-  .st{display:inline-block;padding:2px 8px;border-radius:10px;font-size:12px;font-weight:600}
-  .st-VALIDACAO{background:var(--warn-bg);color:var(--warn)}
-  .st-PENDENTE{background:#fff3cd;color:#8a6d00}
-  .st-APROVACAO{background:var(--info-bg);color:var(--info)}
-  .st-OK,.st-FINALIZADO{background:var(--ok-bg);color:var(--ok)}
-  .st-REJEITADA,.st-DEVOLUCAO{background:var(--bad-bg);color:var(--bad)}
-  .st-CANCELADA{background:var(--gray-bg);color:var(--muted)}
-  .prazo-bad{color:var(--bad);font-weight:600}
-  .orig{font-size:11px;color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:0 4px}
+  /* barra de ferramentas */
+  .barra{display:flex;align-items:center;gap:8px;padding:8px 12px;background:#fff;border-bottom:1px solid var(--line);flex:none;flex-wrap:wrap}
+  .barra .busca{flex:1;min-width:220px;max-width:420px}
+  .chips-status{display:flex;gap:5px;flex-wrap:wrap;padding:6px 12px;background:#fff;border-bottom:1px solid var(--line);flex:none}
+  .chip-f{border:0;border-radius:12px;padding:3px 10px;font-size:11.5px;font-weight:600;cursor:pointer;opacity:.9;display:flex;gap:6px;align-items:center}
+  .chip-f .n{background:rgba(255,255,255,.55);color:#202124;border-radius:8px;padding:0 5px;font-weight:500}
+  .chip-f.off{opacity:.28}
+  .chip-f.todos{background:#e8eaed;color:#3c4043}
 
-  /* modal */
-  .fundo{position:fixed;inset:0;background:rgba(20,28,38,.45);display:flex;justify-content:flex-end;z-index:50}
-  .gaveta{background:var(--card);width:min(1100px,100%);height:100%;display:flex;flex-direction:column}
-  .gaveta-top{display:flex;align-items:center;gap:12px;padding:14px 20px;border-bottom:1px solid var(--line)}
-  .gaveta-top h2{margin:0;font-size:17px;flex:1}
-  .gaveta-corpo{flex:1;overflow:auto;display:grid;grid-template-columns:1fr 1fr;gap:0}
-  .gaveta-corpo.sem-arq{grid-template-columns:1fr}
-  .form{padding:18px 20px;overflow:auto}
+  /* grade */
+  .grade-wrap{flex:1;overflow:auto;position:relative;background:#fff}
+  table.grade{border-collapse:separate;border-spacing:0;min-width:100%;table-layout:fixed}
+  .grade th{position:sticky;top:0;z-index:3;background:var(--roxo);color:#fff;font-weight:600;font-size:12px;height:32px;padding:0 6px;
+            border-right:1px solid rgba(255,255,255,.18);text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;user-select:none}
+  .grade th .th{display:flex;align-items:center;justify-content:center;gap:4px}
+  .grade th .tt{overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+  .grade th .fil{background:none;border:0;color:#d9c9f1;cursor:pointer;padding:2px 3px;border-radius:4px;font-size:12px;line-height:1}
+  .grade th .fil:hover,.grade th .fil.on{background:rgba(255,255,255,.2);color:#fff}
+  .grade th .ord{font-size:10px;color:#fff}
+  .grade td{height:30px;padding:0 6px;border-bottom:1px solid var(--cell);border-right:1px solid #eceef1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center;cursor:default}
+  .grade td.esq{text-align:left}
+  .grade th:first-child{position:sticky;left:0;z-index:4}
+  .grade td:first-child{position:sticky;left:0;z-index:2;background:#fff;font-weight:500;box-shadow:1px 0 0 var(--cell)}
+  .grade td.dir{text-align:right;font-variant-numeric:tabular-nums}
+  .grade td.ed{cursor:cell}
+  .grade td.ed:hover{box-shadow:inset 0 0 0 1px #b9a3dc}
+  .grade td.falta{background:var(--falta)}
+  .grade td.editando{padding:0;box-shadow:inset 0 0 0 2px var(--roxo-2);overflow:visible}
+  .grade td.editando input,.grade td.editando select{width:100%;height:29px;border:0;border-radius:0;padding:0 6px;outline:none;background:#fff}
+  .grade tr.novo td{animation:novo 3s ease-out}
+  @keyframes novo{0%{background:#c8f0d2}100%{background:transparent}}
+  .grade tbody tr:hover td{background-color:#f8f5fc}
+  .grade tbody tr:hover td.falta{background:#fbedb0}
+  .grade td.arq{cursor:pointer;font-size:15px}
+  .grade td.arq:hover{background:var(--roxo-claro)}
+  .sem{color:#b0b3b8}
+  .na{color:#9aa0a6}
+  .cod-falta{color:var(--bad);font-size:11px}
+
+  .st{display:inline-flex;align-items:center;justify-content:space-between;gap:6px;min-width:118px;border-radius:12px;padding:2px 8px 2px 11px;font-size:11.5px;font-weight:600;border:0;cursor:pointer;letter-spacing:.01em}
+  .st::after{content:"▾";font-size:10px;opacity:.75}
+  .st.ro{cursor:default}.st.ro::after{content:""}
+
+  .rodape{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:5px 12px;background:#f1f3f4;border-top:1px solid var(--line);font-size:12px;color:var(--muted);flex:none}
+  .rodape b{color:var(--ink)}
+
+  /* popovers */
+  .pop{position:fixed;z-index:60;background:#fff;border-radius:8px;box-shadow:0 4px 20px rgba(0,0,0,.18),0 0 0 1px rgba(0,0,0,.06);padding:8px}
+  .pop-status{display:flex;flex-direction:column;gap:5px;padding:10px;min-width:180px;max-height:70vh;overflow:auto}
+  .pop-status .st{min-width:0;justify-content:center;padding:4px 12px}
+  .pop-status .st::after{content:""}
+  .pop-status .st.atual{outline:2px solid #202124;outline-offset:1px}
+  .pop-filtro{width:260px}
+  .pop-filtro .ordena{display:flex;gap:6px;margin-bottom:8px}
+  .pop-filtro .ordena .btn{flex:1}
+  .pop-filtro .lista{max-height:260px;overflow:auto;border:1px solid var(--line);border-radius:6px;margin:6px 0;padding:4px 0}
+  .pop-filtro .lista label{display:flex;gap:8px;align-items:center;padding:3px 8px;cursor:pointer;font-size:12.5px}
+  .pop-filtro .lista label:hover{background:#f1f3f4}
+  .pop-filtro .lista input{width:auto}
+  .pop-filtro .lista .q{margin-left:auto;color:var(--muted);font-size:11px}
+  .pop-filtro .acoes{display:flex;justify-content:space-between;gap:6px;margin-top:6px}
+  .pop-filtro .lnk{background:none;border:0;color:var(--roxo-2);cursor:pointer;padding:2px 0;font-size:12px}
+
+  /* envio de PDFs */
+  .soltar{position:absolute;inset:0;z-index:10;background:rgba(91,47,145,.12);border:3px dashed var(--roxo-2);display:flex;align-items:center;justify-content:center;font-size:20px;color:var(--roxo);font-weight:600;pointer-events:none}
+  #envio{position:fixed;right:16px;bottom:40px;width:420px;max-height:50vh;display:flex;flex-direction:column;background:#fff;border-radius:10px;box-shadow:0 6px 28px rgba(0,0,0,.22);z-index:55}
+  #envio .topo{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--line);font-weight:600}
+  #envio .topo span{flex:1}
+  #envio .itens{overflow:auto;padding:6px 0}
+  #envio .it{display:flex;gap:8px;padding:5px 12px;font-size:12.5px;align-items:center}
+  #envio .it .nome{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #envio .it .res{white-space:nowrap;color:var(--muted)}
+
+  /* gaveta do arquivo */
+  .fundo{position:fixed;inset:0;background:rgba(20,20,30,.4);display:flex;justify-content:flex-end;z-index:50}
+  .gaveta{background:#fff;width:min(860px,100%);height:100%;display:flex;flex-direction:column}
+  .gaveta-top{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--line)}
+  .gaveta-top h2{margin:0;font-size:15px;flex:1}
+  .visu-tabs{display:flex;gap:6px;padding:8px 16px;border-bottom:1px solid var(--line)}
+  .gaveta iframe{flex:1;border:0;width:100%;background:#eee}
+  .gaveta pre{flex:1;margin:0;padding:12px 16px;overflow:auto;font-size:12px}
+  .gaveta .sem-arq{flex:1;display:grid;place-items:center;color:var(--muted)}
+  .gaveta .hist{border-top:1px solid var(--line);padding:10px 16px;max-height:30%;overflow:auto;font-size:12px}
+  .gaveta .hist h3{margin:0 0 6px;font-size:12px;color:var(--muted);text-transform:uppercase}
+  .gaveta .hist ul{margin:0;padding-left:16px}
+
+  /* modal simples */
+  .modal{position:fixed;inset:0;background:rgba(20,20,30,.4);display:grid;place-items:center;z-index:70}
+  .modal .caixa{background:#fff;border-radius:10px;padding:20px;width:min(420px,92vw)}
+  .modal h2{margin:0 0 12px;font-size:16px}
+  .modal label{display:block;font-size:12px;color:var(--muted);margin-bottom:10px}
+  .modal label input{width:100%;margin-top:3px}
+
+  /* páginas internas (conferências / cadastros) */
+  .pagina{flex:1;overflow:auto;padding:16px}
+  .secao{background:#fff;border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:14px}
+  .secao h2{margin:0 0 4px;font-size:15px}
+  .sub{color:var(--muted);margin:0 0 12px;font-size:12.5px}
+  .linha{display:flex;gap:8px;align-items:end;flex-wrap:wrap;margin-bottom:10px}
+  .linha label{display:flex;flex-direction:column;font-size:12px;color:var(--muted);gap:3px}
+  .tab-simples{border:1px solid var(--line);border-radius:8px;overflow:auto;max-height:60vh}
+  .tab-simples table{border-collapse:collapse;width:100%}
+  .tab-simples th{position:sticky;top:0;background:var(--roxo);color:#fff;font-size:12px;font-weight:600;padding:7px 8px;text-align:left;white-space:nowrap}
+  .tab-simples td{padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+  .tab-simples td.txt{white-space:normal;min-width:200px}
+  .tab-simples tbody tr.cl{cursor:pointer}
+  .tab-simples tbody tr.cl:hover{background:#f8f5fc}
+  .chips{display:flex;flex-wrap:wrap;gap:6px}
+  .chip{background:#eceef1;border-radius:14px;padding:3px 6px 3px 10px;font-size:12.5px;display:flex;align-items:center;gap:4px}
+  .chip button{border:0;background:none;cursor:pointer;color:var(--muted);font-size:15px;line-height:1}
+  .deps{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:4px;font-size:12.5px}
+  .deps label{display:flex;align-items:center;gap:6px}
+  .deps input{width:auto}
   .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px 12px}
   .grid2 label{display:flex;flex-direction:column;font-size:12px;color:var(--muted);gap:3px}
   .grid2 .full{grid-column:1/-1}
-  .grid2 label.req span::after{content:" *";color:var(--bad)}
-  .visu{border-left:1px solid var(--line);background:#f0f2f4;display:flex;flex-direction:column}
-  .visu-tabs{display:flex;gap:6px;padding:8px;border-bottom:1px solid var(--line)}
-  .visu iframe{flex:1;border:0;width:100%;background:#fff}
-  .visu pre{flex:1;margin:0;padding:12px;overflow:auto;font-size:12px;background:#fff}
-  .gaveta-pe{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;padding:12px 20px;border-top:1px solid var(--line);background:#fafbfc}
-  .gaveta-pe .esq{margin-right:auto;display:flex;gap:8px}
-  .aviso{background:var(--warn-bg);color:#7a5210;border-radius:6px;padding:8px 10px;margin-bottom:12px;font-size:13px}
-  .aviso.bad{background:var(--bad-bg);color:var(--bad)}
-  .hist{margin-top:18px}
-  .hist h3{font-size:13px;margin:0 0 6px;color:var(--muted);text-transform:uppercase}
-  .hist li{font-size:13px;color:#3b4652;margin-bottom:3px}
-  .hist ul{padding-left:18px;margin:0}
 
-  /* envio */
-  .drop{border:2px dashed #b9c3ce;border-radius:12px;background:var(--card);padding:40px;text-align:center;color:var(--muted);cursor:pointer}
-  .drop.sobre{border-color:var(--brand);background:var(--brand-2)}
-  .drop b{color:var(--ink);font-size:16px;display:block;margin-bottom:4px}
-  .lista-envio{margin-top:14px}
-  .lista-envio div{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin-bottom:6px;display:flex;gap:10px;align-items:center}
-  .lista-envio .nome{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-
-  /* cadastros */
-  .secao{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:16px}
-  .secao h2{margin:0 0 4px;font-size:16px}
-  .secao .sub{color:var(--muted);margin:0 0 12px;font-size:13px}
-  .linha{display:flex;gap:8px;align-items:end;flex-wrap:wrap;margin-bottom:10px}
-  .linha label{display:flex;flex-direction:column;font-size:12px;color:var(--muted);gap:3px}
-  .chips{display:flex;flex-wrap:wrap;gap:6px}
-  .chip{background:var(--gray-bg);border-radius:14px;padding:3px 6px 3px 10px;font-size:13px;display:flex;align-items:center;gap:4px}
-  .chip button{border:0;background:none;cursor:pointer;color:var(--muted);font-size:15px;line-height:1}
-  .deps{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:4px;font-size:13px}
-  .deps label{flex-direction:row;align-items:center;gap:6px;color:var(--ink)}
-  .deps input{width:auto}
-
-  #toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#1c2430;color:#fff;padding:10px 18px;border-radius:8px;z-index:99;max-width:90vw}
+  #toast{position:fixed;bottom:44px;left:50%;transform:translateX(-50%);background:#202124;color:#fff;padding:9px 16px;border-radius:8px;z-index:99;max-width:90vw}
   #toast.erro{background:var(--bad)}
-  @media (max-width:900px){.gaveta-corpo{grid-template-columns:1fr}.visu{min-height:420px;border-left:0;border-top:1px solid var(--line)}.grid2{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -141,206 +176,152 @@
 <!-- ============ LOGIN ============ -->
 <section id="login">
   <form class="login-box" id="formLogin">
-    <h1>Painel de Notas Fiscais</h1>
+    <h1>Controle de Notas Fiscais</h1>
     <p>Entre com seu e-mail e senha.</p>
-    <label>E-mail<input type="email" id="lEmail" required autocomplete="username"></label><br><br>
-    <label>Senha<input type="password" id="lSenha" required autocomplete="current-password"></label><br><br>
-    <button class="btn pri" style="width:100%" id="lBtn">Entrar</button>
+    <label>E-mail<input type="email" id="lEmail" required autocomplete="username"></label>
+    <label>Senha<input type="password" id="lSenha" required autocomplete="current-password"></label>
+    <button class="btn pri grande" style="width:100%" id="lBtn">Entrar</button>
     <p id="lMsg" style="color:var(--bad);margin:12px 0 0"></p>
   </form>
 </section>
 
 <!-- ============ APP ============ -->
-<div id="app" class="hide">
+<div id="app" class="app hide">
   <header>
-    <h1>Notas Fiscais · TSA</h1>
+    <h1>Controle de Notas Fiscais · TSA</h1>
     <nav id="nav">
-      <button data-aba="validacao">A conferir <span class="badge" id="bValid">0</span></button>
-      <button data-aba="aprovacao">Aprovação <span class="badge" id="bAprov">0</span></button>
-      <button data-aba="todas">Todas</button>
+      <button data-aba="notas" class="ativo">Notas</button>
       <button data-aba="conferencias">Conferências <span class="badge" id="bQive">0</span></button>
-      <button data-aba="enviar" data-perm="lancar">Enviar notas</button>
       <button data-aba="cadastros" data-perm="cadastros">Cadastros</button>
     </nav>
     <div class="quem"><b id="uNome"></b> · <span id="uPerfil"></span><button id="sair">Sair</button></div>
   </header>
 
-  <main>
-    <!-- LISTAS -->
-    <section id="abaLista">
-      <div class="kpis" id="kpis"></div>
-      <div class="filtros">
-        <label class="grow">Buscar (nº, fornecedor ou CNPJ)<input id="fBusca" placeholder="Digite e tecle Enter"></label>
-        <label>Status<select id="fStatus"></select></label>
-        <label>Departamento<select id="fDepto"><option value="">Todos</option></select></label>
-        <label>Emissão de<input type="date" id="fDe"></label>
-        <label>até<input type="date" id="fAte"></label>
-        <button class="btn" id="fLimpar">Limpar</button>
-        <button class="btn" id="btnExport">Exportar Excel</button>
-        <button class="btn pri" id="btnNova" data-perm="lancar">+ Nota manual</button>
-      </div>
-      <div class="tabela-wrap">
-        <table>
-          <thead><tr>
-            <th>Status</th><th>NF</th><th>Tipo</th><th>TSA</th><th>Fornecedor</th><th>Emissão</th>
-            <th>Vencimento</th><th>Prazo</th><th class="num">Valor</th><th>Centro de custo</th><th>Departamento</th><th>Pedido</th><th>Rodopar</th><th>Entrada</th>
-          </tr></thead>
-          <tbody id="tbody"></tbody>
-        </table>
-        <div class="vazio hide" id="vazio">Nenhuma nota encontrada.</div>
-      </div>
-      <div class="rodape-tab"><span id="contagem"></span><span id="soma"></span></div>
-    </section>
+  <!-- NOTAS (grade) -->
+  <section id="abaNotas" style="display:flex;flex-direction:column;flex:1;min-height:0">
+    <div class="barra">
+      <button class="btn pri grande" id="btnPdf" data-perm="lancar">⬆ Enviar PDFs das notas</button>
+      <input type="file" id="arqPdf" multiple accept=".pdf,.xml,application/pdf,text/xml,application/xml" class="hide">
+      <input class="busca" id="busca" placeholder="Buscar NF, fornecedor, CNPJ, observação…">
+      <button class="btn" id="btnLimpar">Limpar filtros</button>
+      <span style="flex:1"></span>
+      <button class="btn" id="btnNova" data-perm="lancar">+ Nova linha</button>
+      <button class="btn" id="btnExport">Exportar Excel</button>
+    </div>
+    <div class="chips-status" id="chipsStatus"></div>
+    <div class="grade-wrap" id="gradeWrap">
+      <table class="grade" id="grade"><colgroup id="cols"></colgroup><thead><tr id="cab"></tr></thead><tbody id="corpo"></tbody></table>
+      <div id="carregando" style="padding:40px;text-align:center;color:var(--muted)">Carregando notas…</div>
+      <div class="soltar hide" id="soltar">Solte os PDFs aqui para ler as notas</div>
+    </div>
+    <div class="rodape"><span id="rodContagem"></span><span>Células amarelas = informação que falta nas notas em VALIDAÇÃO · clique na célula para editar</span><span id="rodSoma"></span></div>
+  </section>
 
-    <!-- ENVIAR -->
-    <section id="abaEnviar" class="hide">
-      <div class="secao">
-        <h2>Enviar notas (XML ou PDF)</h2>
-        <p class="sub">O XML da NF-e é lido direto. PDFs sem XML (NFS-e, recibos, faturas) são lidos pela IA. Se mandar o XML e o PDF da mesma nota, o PDF só é anexado.</p>
-        <div class="linha">
-          <label style="min-width:240px">Departamento (opcional, vale para todos os arquivos)
-            <select id="eDepto"><option value="">— definir depois —</option></select></label>
-        </div>
-        <div class="drop" id="drop">
-          <b>Arraste os arquivos aqui</b>ou clique para escolher · .xml e .pdf
-          <input type="file" id="eArq" multiple accept=".pdf,.xml,application/pdf,text/xml,application/xml" class="hide">
-        </div>
-        <div class="lista-envio" id="listaEnvio"></div>
+  <!-- CONFERÊNCIAS -->
+  <section id="abaConf" class="pagina hide">
+    <div class="linha" id="confBotoes">
+      <button class="btn" data-c="qive">Qive sem lançamento <b id="cQive"></b></button>
+      <button class="btn" data-c="rodopar">OK sem Rodopar <b id="cRod"></b></button>
+      <button class="btn" data-c="cancel">Canceladas no Qive <b id="cCan"></b></button>
+      <button class="btn" data-c="importar" data-perm="cadastros">Importar dados</button>
+      <span id="confAtual" style="margin-left:auto;color:var(--muted);font-size:12px"></span>
+    </div>
+    <div id="confLista" class="secao">
+      <p class="sub" id="confExplica"></p>
+      <div class="linha">
+        <label style="flex:1;min-width:200px">Buscar<input id="cBusca" placeholder="nº, fornecedor ou CNPJ — Enter"></label>
+        <label>Emissão de<input type="date" id="cDe"></label>
+        <label>até<input type="date" id="cAte"></label>
+        <label id="cTipoWrap">Tipo<select id="cTipo"><option value="">Todos</option><option>NFE</option><option>NFS</option></select></label>
+        <button class="btn" id="cExport">Exportar Excel</button>
+        <button class="btn pri hide" id="cCriar" data-perm="lancar">Criar selecionadas</button>
       </div>
-    </section>
+      <div class="tab-simples"><table><thead id="cHead"></thead><tbody id="cBody"></tbody></table></div>
+      <div class="linha" style="justify-content:space-between;margin:8px 0 0;color:var(--muted);font-size:12px"><span id="cContagem"></span><span id="cSoma"></span></div>
+    </div>
+    <div id="confImportar" class="secao hide">
+      <h2>Importar dados</h2>
+      <p class="sub">Envie a <b>planilha geral</b> ou as exportações do <b>Qive/Arquivei</b> (NF-e e NFS-e) e o relatório de <b>lançamentos do Rodopar</b>. Cada aba é reconhecida pelo cabeçalho. Importar o mesmo arquivo de novo não duplica nada; notas que já estão no painel não são alteradas.</p>
+      <div class="linha"><input type="file" id="impArq" accept=".xlsx,.xls,.csv" style="max-width:360px"><button class="btn" id="impLer">Ler arquivo</button></div>
+      <div id="impAchados"></div>
+      <div id="impLog" style="margin-top:10px;font-size:12.5px;color:var(--muted)"></div>
+    </div>
+  </section>
 
-    <!-- CONFERÊNCIAS -->
-    <section id="abaConf" class="hide">
-      <div class="linha" id="confBotoes" style="margin-bottom:12px">
-        <button class="btn" data-c="qive">Qive sem lançamento <b id="cQive"></b></button>
-        <button class="btn" data-c="rodopar">Aprovadas sem Rodopar <b id="cRod"></b></button>
-        <button class="btn" data-c="cancel">Canceladas no Qive <b id="cCan"></b></button>
-        <button class="btn" data-c="importar" data-perm="cadastros">Importar dados</button>
-        <span id="confAtual" style="margin-left:auto;color:var(--muted);font-size:13px"></span>
-      </div>
-
-      <div id="confLista">
-        <p class="sub" id="confExplica" style="color:var(--muted);margin:0 0 10px"></p>
-        <div class="filtros">
-          <label class="grow">Buscar (nº, fornecedor ou CNPJ)<input id="cBusca" placeholder="Digite e tecle Enter"></label>
-          <label>Emissão de<input type="date" id="cDe"></label>
-          <label>até<input type="date" id="cAte"></label>
-          <label id="cTipoWrap">Tipo<select id="cTipo"><option value="">Todos</option><option>NFE</option><option>NFS</option></select></label>
-          <button class="btn" id="cExport">Exportar Excel</button>
-          <button class="btn pri hide" id="cCriar" data-perm="lancar">Criar selecionadas no painel</button>
+  <!-- CADASTROS -->
+  <section id="abaCad" class="pagina hide">
+    <div class="secao" id="secUsuarios">
+      <h2>Usuários e perfis</h2>
+      <p class="sub"><b>Admin</b>: tudo. <b>Financeiro</b>: tudo menos usuários. <b>Lançador</b>: envia PDFs e edita as notas. <b>Aprovador</b>: só muda o status e a observação. <b>Leitura</b>: só consulta. Lançador e aprovador podem ficar restritos a alguns departamentos.</p>
+      <div class="tab-simples" style="margin-bottom:10px"><table><thead><tr><th>Nome</th><th>E-mail</th><th>Perfil</th><th>Setor</th><th>Departamentos</th><th>Ativo</th><th></th></tr></thead><tbody id="tUsuarios"></tbody></table></div>
+      <button class="btn pri" id="btnNovoUsuario">+ Novo usuário</button>
+      <div id="formUsuario" class="hide" style="margin-top:14px;border-top:1px solid var(--line);padding-top:14px">
+        <div class="grid2">
+          <label>E-mail<input id="uEmail" type="email"></label>
+          <label>Nome<input id="uNomeF"></label>
+          <label>Perfil<select id="uPerfilF">
+            <option value="lancador">Lançador</option><option value="aprovador">Aprovador</option>
+            <option value="financeiro">Financeiro</option><option value="leitura">Leitura</option><option value="admin">Admin</option></select></label>
+          <label>Setor<input id="uSetor" placeholder="Ex.: Compras"></label>
+          <label>Senha inicial / nova senha<input id="uSenha" placeholder="mín. 8 caracteres (vazio = não alterar)"></label>
+          <label style="flex-direction:row;align-items:center;gap:8px;margin-top:18px"><input type="checkbox" id="uAtivo" checked style="width:auto"> Ativo</label>
+          <div class="full"><div style="font-size:12px;color:var(--muted);margin-bottom:4px">Departamentos que pode ver (nenhum marcado = todos)</div><div class="deps" id="uDeps"></div></div>
         </div>
-        <div class="tabela-wrap"><table><thead id="cHead"></thead><tbody id="cBody"></tbody></table>
-          <div class="vazio hide" id="cVazio">Nada pendente aqui. 👍</div></div>
-        <div class="rodape-tab"><span id="cContagem"></span><span id="cSoma"></span></div>
+        <div style="margin-top:12px;display:flex;gap:8px"><button class="btn pri" id="uSalvar">Salvar usuário</button><button class="btn" id="uCancelar">Cancelar</button></div>
+        <p class="sub" style="margin-top:8px">Se o e-mail já tiver login em outro sistema da empresa, ele usa a mesma senha de lá.</p>
       </div>
-
-      <div id="confImportar" class="hide">
-        <div class="secao">
-          <h2>Importar dados</h2>
-          <p class="sub">Envie a <b>planilha geral</b> (para a carga inicial) ou as exportações que vocês já tiram hoje: <b>Qive/Arquivei</b> (NF-e e NFS-e) e o relatório de <b>lançamentos do Rodopar</b>. O painel reconhece sozinho cada aba pelo cabeçalho. Pode importar o mesmo arquivo de novo sem duplicar nada.</p>
-          <div class="linha"><input type="file" id="impArq" accept=".xlsx,.xls,.csv" style="max-width:360px"><button class="btn" id="impLer">Ler arquivo</button></div>
-          <div id="impAchados"></div>
-          <div id="impLog" style="margin-top:10px;font-size:13px;color:var(--muted)"></div>
-        </div>
+    </div>
+    <div class="secao">
+      <h2>Filiais (CNPJ → TSA)</h2>
+      <p class="sub">Preenche a coluna TSA sozinha pelo CNPJ de quem recebeu a nota.</p>
+      <div class="linha">
+        <label>CNPJ<input id="fiCnpj" placeholder="só números"></label>
+        <label>Código TSA<input id="fiCod" style="width:100px"></label>
+        <label>Nome<input id="fiNome"></label>
+        <button class="btn pri" id="fiAdd">Adicionar / atualizar</button>
       </div>
-    </section>
-
-    <!-- CADASTROS -->
-    <section id="abaCadastros" class="hide">
-      <div class="secao" id="secUsuarios">
-        <h2>Usuários e perfis</h2>
-        <p class="sub"><b>Admin</b>: tudo. <b>Financeiro</b>: lança, edita, aprova e mantém cadastros. <b>Lançador</b>: lança e completa notas e envia para aprovação. <b>Aprovador</b>: aprova ou rejeita. <b>Leitura</b>: só consulta. Lançador e aprovador podem ficar restritos a alguns departamentos.</p>
-        <div class="tabela-wrap" style="margin-bottom:12px">
-          <table><thead><tr><th>Nome</th><th>E-mail</th><th>Perfil</th><th>Setor</th><th>Departamentos</th><th>Ativo</th><th></th></tr></thead>
-          <tbody id="tUsuarios"></tbody></table>
-        </div>
-        <button class="btn pri" id="btnNovoUsuario">+ Novo usuário</button>
-        <div id="formUsuario" class="hide" style="margin-top:14px;border-top:1px solid var(--line);padding-top:14px">
-          <div class="grid2">
-            <label><span>E-mail</span><input id="uEmail" type="email"></label>
-            <label><span>Nome</span><input id="uNomeF"></label>
-            <label><span>Perfil</span><select id="uPerfilF">
-              <option value="lancador">Lançador</option><option value="aprovador">Aprovador</option>
-              <option value="financeiro">Financeiro</option><option value="leitura">Leitura</option><option value="admin">Admin</option></select></label>
-            <label><span>Setor</span><input id="uSetor" placeholder="Ex.: Compras, Manutenção"></label>
-            <label><span>Senha inicial / nova senha</span><input id="uSenha" type="text" placeholder="mín. 8 caracteres (vazio = não alterar)"></label>
-            <label style="flex-direction:row;align-items:center;gap:8px;margin-top:18px"><input type="checkbox" id="uAtivo" checked style="width:auto"> Ativo</label>
-            <div class="full"><div style="font-size:12px;color:var(--muted);margin-bottom:4px">Departamentos que pode ver (nenhum marcado = todos)</div><div class="deps" id="uDeps"></div></div>
-          </div>
-          <div style="margin-top:12px;display:flex;gap:8px"><button class="btn pri" id="uSalvar">Salvar usuário</button><button class="btn" id="uCancelar">Cancelar</button></div>
-          <p class="sub" style="margin-top:8px">Se o e-mail já tiver login em outro sistema da empresa, ele usa a mesma senha de lá; a senha só é definida aqui para logins novos.</p>
-        </div>
-      </div>
-
-      <div class="secao">
-        <h2>Filiais (CNPJ → código TSA)</h2>
-        <p class="sub">Usado para preencher a coluna TSA sozinho pelo CNPJ de quem recebeu a nota.</p>
-        <div class="linha">
-          <label>CNPJ<input id="fiCnpj" placeholder="só números"></label>
-          <label>Código TSA<input id="fiCod" style="width:110px"></label>
-          <label>Nome<input id="fiNome"></label>
-          <button class="btn pri" id="fiAdd">Adicionar / atualizar</button>
-        </div>
-        <div class="tabela-wrap"><table><thead><tr><th>CNPJ</th><th>Código</th><th>Nome</th><th></th></tr></thead><tbody id="tFiliais"></tbody></table></div>
-      </div>
-
-      <div class="secao">
-        <h2>Listas de opções</h2>
-        <p class="sub">O que aparece nas caixas de seleção das notas.</p>
-        <div id="opcoes"></div>
-      </div>
-
-      <div class="secao">
-        <h2>Base de fornecedores</h2>
-        <p class="sub">Importe a aba "Base de Fornecedores" da planilha geral (.xlsx) ou um CSV com as colunas COD, RAZÃO SOCIAL e CNPJ. Fornecedores existentes são atualizados.</p>
-        <div class="linha">
-          <span id="fornTotal" style="color:var(--muted)"></span>
-          <input type="file" id="fornArq" accept=".xlsx,.xls,.csv" style="max-width:320px">
-          <button class="btn pri" id="fornImportar">Importar</button>
-          <span id="fornMsg" style="color:var(--muted)"></span>
-        </div>
-      </div>
-    </section>
-  </main>
+      <div class="tab-simples"><table><thead><tr><th>CNPJ</th><th>Código</th><th>Nome</th><th></th></tr></thead><tbody id="tFiliais"></tbody></table></div>
+    </div>
+    <div class="secao">
+      <h2>Listas de opções</h2>
+      <p class="sub">O que aparece nas listas das colunas Tipo, Centro de Custo, Departamento e Pedido.</p>
+      <div id="opcoes"></div>
+    </div>
+    <div class="secao">
+      <h2>Base de fornecedores</h2>
+      <p class="sub">Para atualizar, use Conferências › Importar dados com a planilha que tenha a aba "Base de Fornecedores".</p>
+      <span id="fornTotal" style="color:var(--muted)"></span>
+    </div>
+  </section>
 </div>
 
-<!-- ============ GAVETA DA NOTA ============ -->
+<!-- gaveta do arquivo da nota -->
 <div class="fundo hide" id="gaveta">
   <div class="gaveta">
-    <div class="gaveta-top">
-      <h2 id="gTitulo">Nota</h2>
-      <span id="gStatus"></span>
-      <button class="btn sm" id="gFechar">Fechar ✕</button>
-    </div>
-    <div class="gaveta-corpo" id="gCorpo">
-      <div class="form">
-        <div id="gAvisos"></div>
-        <div class="grid2">
-          <label class="req"><span>Número da NF</span><input id="n_numero"></label>
-          <label class="req"><span>Tipo de nota</span><select id="n_tipo"></select></label>
-          <label class="req"><span>CNPJ do fornecedor</span><input id="n_cnpj_emitente"></label>
-          <label><span>Razão social</span><input id="n_razao_social_emitente"></label>
-          <label><span>CNPJ do tomador (TSA)</span><input id="n_cnpj_tomador"></label>
-          <label class="req"><span>TSA</span><select id="n_codigo_tsa"></select></label>
-          <label class="req"><span>Data de emissão</span><input type="date" id="n_data_emissao"></label>
-          <label class="req"><span>Data de vencimento</span><input type="date" id="n_data_vencimento"></label>
-          <label class="req"><span>Valor (R$)</span><input id="n_valor" inputmode="decimal"></label>
-          <label class="req"><span>Possui pedido de compra</span><select id="n_possui_pedido"></select></label>
-          <label class="req"><span>Centro de custo</span><select id="n_centro_custo"></select></label>
-          <label class="req"><span>Departamento</span><select id="n_departamento"></select></label>
-          <label class="full"><span>Observação</span><textarea id="n_observacao" rows="2"></textarea></label>
-          <label class="full hide" id="wrapStatus"><span>Status (financeiro/admin)</span><select id="n_status"></select></label>
-        </div>
-        <div class="hist"><h3>Histórico</h3><ul id="gHist"></ul></div>
-      </div>
-      <div class="visu" id="gVisu">
-        <div class="visu-tabs" id="gVisuTabs"></div>
-        <iframe id="gPdf" class="hide" title="PDF da nota"></iframe>
-        <pre id="gXml" class="hide"></pre>
-      </div>
-    </div>
-    <div class="gaveta-pe" id="gPe"></div>
+    <div class="gaveta-top"><h2 id="gTitulo"></h2><button class="btn sm bad hide" id="gExcluir">Excluir nota</button><button class="btn sm" id="gFechar">Fechar ✕</button></div>
+    <div class="visu-tabs" id="gTabs"></div>
+    <iframe id="gPdf" class="hide" title="PDF da nota"></iframe>
+    <pre id="gXml" class="hide"></pre>
+    <div class="sem-arq hide" id="gSemArq">Esta nota não tem arquivo anexado.</div>
+    <div class="hist"><h3>Histórico</h3><ul id="gHist"></ul></div>
   </div>
+</div>
+
+<!-- nova linha -->
+<div class="modal hide" id="mNova">
+  <div class="caixa">
+    <h2>Nova nota (manual)</h2>
+    <label>Número da NF<input id="mNum" inputmode="numeric"></label>
+    <label>CNPJ do fornecedor<input id="mCnpj" inputmode="numeric"></label>
+    <p class="sub">As demais colunas você preenche direto na grade.</p>
+    <div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" id="mCancelar">Cancelar</button><button class="btn pri" id="mCriar">Criar linha</button></div>
+  </div>
+</div>
+
+<!-- painel de envio -->
+<div id="envio" class="hide">
+  <div class="topo"><span id="envTitulo">Lendo notas</span><button class="btn sm" id="envFechar">Fechar</button></div>
+  <div class="itens" id="envItens"></div>
 </div>
 
 <div id="toast" class="hide"></div>
@@ -433,14 +414,15 @@ const Leitor = (() => {
     },
   };
 
-  const STATUS_OK = ['VALIDAÇÃO', 'PENDENTE DE PEDIDO', 'APROVAÇÃO', 'OK', 'REJEITADA', 'DEVOLUÇÃO', 'CANCELADA', 'FINALIZADO'];
+  const STATUS_OK = ['OK','LANÇAMENTO','VERIFICAR','PENDENTE DE PEDIDO','APROVAÇÃO','RATEIO','CONTROLADORIA',
+    'DEVOLUÇÃO','VALIDAÇÃO','ARMAZENAGEM','CANCELADA','RH','RECUSAR','CANCELAR'];
   function status(s) {
     const t = String(s ?? '').trim().toUpperCase();
     if (!t) return ['VALIDAÇÃO', null];
     const achado = STATUS_OK.find(x => norm(x) === norm(t));
     if (achado) return [achado, null];
-    if (norm(t) === 'LANCAMENTO') return ['OK', null];
-    if (norm(t) === 'RECUSAR') return ['REJEITADA', null];
+    if (norm(t) === 'REJEITADA') return ['RECUSAR', null];
+    if (norm(t) === 'FINALIZADO') return ['OK', null];
     return ['VALIDAÇÃO', `Status na planilha antiga: ${t}`];
   }
   function tipoNota(t) {
@@ -531,33 +513,65 @@ const Leitor = (() => {
   return { ler, TIPOS };
 })();
 /* PARSERS-FIM */
+
 </script>
 <script>
 /* =====================================================================
    CONFIGURAÇÃO
    ===================================================================== */
 const SUPABASE_URL = 'https://dtddjmmgkrevyomsopwg.supabase.co';
-const SUPABASE_KEY = 'sb_publishable_6A5N4wTAxmFKj5aHAIVRQA_J9C6Yar2'; // chave pública (pode ficar no HTML)
+const SUPABASE_KEY = 'sb_publishable_6A5N4wTAxmFKj5aHAIVRQA_J9C6Yar2'; // chave pública
 const BUCKET = 'nf-arquivos';
-const LIMITE_LISTA = 1000;
-
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
-const STATUS = ['VALIDAÇÃO','PENDENTE DE PEDIDO','APROVAÇÃO','OK','REJEITADA','DEVOLUÇÃO','CANCELADA','FINALIZADO'];
-const GRUPO = {
-  validacao: ['VALIDAÇÃO','PENDENTE DE PEDIDO','REJEITADA'],
-  aprovacao: ['APROVAÇÃO'],
-};
+// status e cores iguais aos da planilha
+const STATUS = [
+  ['OK',                 '#3d3d3d', '#ffffff'],
+  ['LANÇAMENTO',         '#11734b', '#ffffff'],
+  ['VERIFICAR',          '#ffe5a0', '#473821'],
+  ['PENDENTE DE PEDIDO', '#bfe1f6', '#0a53a8'],
+  ['APROVAÇÃO',          '#d4edbc', '#11734b'],
+  ['RATEIO',             '#0a53a8', '#ffffff'],
+  ['CONTROLADORIA',      '#e8835a', '#ffffff'],
+  ['DEVOLUÇÃO',          '#ffcfc9', '#b10202'],
+  ['VALIDAÇÃO',          '#ffc8aa', '#753800'],
+  ['ARMAZENAGEM',        '#a9d9c4', '#0b5a3a'],
+  ['CANCELADA',          '#b10202', '#ffffff'],
+  ['RH',                 '#c6dbe1', '#215a6c'],
+  ['RECUSAR',            '#5a3286', '#ffffff'],
+  ['CANCELAR',           '#e6cff2', '#5a3286'],
+];
+const COR = Object.fromEntries(STATUS.map(([s,b,f]) => [s, {b,f}]));
 const PERFIS = {admin:'Admin',financeiro:'Financeiro',lancador:'Lançador',aprovador:'Aprovador',leitura:'Leitura'};
-const OBRIGATORIOS = ['numero','tipo','cnpj_emitente','codigo_tsa','data_emissao','data_vencimento','valor','possui_pedido','centro_custo','departamento'];
-const CAMPOS = ['numero','tipo','cnpj_emitente','razao_social_emitente','cnpj_tomador','codigo_tsa','data_emissao','data_vencimento','valor','possui_pedido','centro_custo','departamento','observacao'];
+const VITAIS = ['numero','tipo','codigo_tsa','centro_custo','departamento','cnpj_emitente','data_emissao','valor','possui_pedido'];
 
-let eu = null;          // {email,nome,perfil,departamentos}
-let aba = 'validacao';
-let notas = [];
+// colunas da grade (mesma ordem da planilha)
+const COLS = [
+  { k:'numero',                t:'NF',                        w:92,  ed:'num' },
+  { k:'tipo',                  t:'Tipo de Nota',              w:80,  ed:'lista', op:()=>opcoes.tipo_nota, filtro:'lista' },
+  { k:'codigo_tsa',            t:'TSA',                       w:54,  ed:'lista', op:()=>codigosTsa(), filtro:'lista' },
+  { k:'centro_custo',          t:'Centro de Custo',           w:110, ed:'lista', op:()=>opcoes.centro_custo, filtro:'lista' },
+  { k:'departamento',          t:'Departamento',              w:124, ed:'lista', op:()=>deptosPermitidos(), filtro:'lista' },
+  { k:'cnpj_emitente',         t:'CNPJ do Fornecedor',        w:128, ed:'num' },
+  { k:'fornecedor_cod',        t:'COD.',                      w:64 },
+  { k:'razao_social_emitente', t:'Razão Social Fornecedor',   w:220, ed:'texto', esq:true },
+  { k:'data_emissao',          t:'Data de Emissão',           w:96, ed:'data' },
+  { k:'valor',                 t:'Valor da NF',               w:104, ed:'valor', dir:true },
+  { k:'possui_pedido',         t:'Possui Pedido de Compra',   w:110, ed:'lista', op:()=>opcoes.pedido, filtro:'lista' },
+  { k:'data_vencimento',       t:'Vencimento',                w:92, ed:'data' },
+  { k:'status',                t:'Status',                    w:150, ed:'status', filtro:'lista' },
+  { k:'observacao',            t:'Observação',                w:130, ed:'texto', esq:true },
+  { k:'rodopar',               t:'RODOPAR',                   w:92, filtro:'lista' },
+  { k:'arquivo',               t:'📄',                        w:40 },
+];
+
+let eu = null, aba = 'notas';
+let notas = [], visiveis = [], renderizadas = 0;
 let opcoes = {centro_custo:[],departamento:[],tipo_nota:[],pedido:[]};
 let filiais = [];
-let notaAberta = null;
+let filtros = {};            // k -> Set de valores
+let statusOff = new Set();   // status escondidos pelos chips
+let ordem = { k:'criado_em', dir:-1 };
 
 /* =====================================================================
    UTILITÁRIOS
@@ -565,44 +579,40 @@ let notaAberta = null;
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const brl = v => v == null || v === '' ? '' : Number(v).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
-const dataBR = d => d ? d.slice(0,10).split('-').reverse().join('/') : '';
+const dataBR = d => d ? String(d).slice(0,10).split('-').reverse().join('/') : '';
 const dataHoraBR = d => d ? new Date(d).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'}) : '';
-const stClass = s => 'st st-' + String(s||'').split(' ')[0].normalize('NFD').replace(/[̀-ͯ]/g,'');
-const fmtCnpj = c => { const d = String(c||'').replace(/\D/g,'').padStart(c && String(c).replace(/\D/g,'').length > 11 ? 14 : 11,'0');
-  return d.length===14 ? d.replace(/(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})/,'$1.$2.$3/$4-$5') : d.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/,'$1.$2.$3-$4'); };
-const dias = (a,b) => (a && b) ? Math.round((new Date(b) - new Date(a)) / 864e5) : null;
+const fmtCnpj = c => { const d = String(c||'').replace(/\D/g,''); if (!d) return '';
+  const p = d.padStart(d.length>11?14:11,'0');
+  return p.length===14 ? p.replace(/(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})/,'$1.$2.$3/$4-$5') : p.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/,'$1.$2.$3-$4'); };
+const norm = s => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
 const pode = {
   lancar: () => ['admin','financeiro','lancador'].includes(eu.perfil),
+  editar: () => ['admin','financeiro','lancador'].includes(eu.perfil),
+  status: () => ['admin','financeiro','lancador','aprovador'].includes(eu.perfil),
   cadastros: () => ['admin','financeiro'].includes(eu.perfil),
   usuarios: () => eu.perfil === 'admin',
-  aprovar: () => ['admin','financeiro','aprovador'].includes(eu.perfil),
-  editar: n => ['admin','financeiro'].includes(eu.perfil) || (eu.perfil==='lancador' && GRUPO.validacao.includes(n.status)),
-  statusLivre: () => ['admin','financeiro'].includes(eu.perfil),
 };
-
 function toast(msg, erro=false){
   const t = $('toast'); t.textContent = msg; t.className = erro ? 'erro' : '';
-  clearTimeout(toast._t); toast._t = setTimeout(()=>t.className='hide', erro ? 6000 : 3000);
+  clearTimeout(toast._t); toast._t = setTimeout(()=>t.className='hide', erro ? 6000 : 2500);
 }
 function erroMsg(e){
   const m = e?.message || String(e);
   if (/row-level security/i.test(m)) return 'Seu perfil não tem permissão para isso.';
+  if (/nf_notas_numero_cnpj_uk|duplicate key/i.test(m)) return 'Já existe uma nota com esse número e CNPJ.';
   return m;
 }
 async function chamarFuncao(nome, body){
   const { data, error } = await sb.functions.invoke(nome, { body });
-  if (error) {
-    let det = error.message;
-    try { const j = await error.context.json(); det = j.erro || j.error || det; } catch(_){}
-    throw new Error(det);
-  }
+  if (error) { let det = error.message; try { const j = await error.context.json(); det = j.erro || j.error || det; } catch(_){} throw new Error(det); }
   if (data && data.ok === false) throw new Error(data.erro || 'Erro');
   return data;
 }
-function opts(sel, lista, vazio){
-  sel.innerHTML = (vazio!==undefined ? `<option value="">${esc(vazio)}</option>` : '') +
-    lista.map(v => typeof v==='object' ? `<option value="${esc(v.v)}">${esc(v.t)}</option>` : `<option>${esc(v)}</option>`).join('');
-}
+function chipStatus(s, cls=''){ const c = COR[s] || {b:'#e8eaed', f:'#3c4043'}; return `<span class="st ${cls}" style="background:${c.b};color:${c.f}">${esc(s||'—')}</span>`; }
+function codigosTsa(){ return [...new Set([...filiais.map(f=>f.codigo_tsa), ...notas.map(n=>n.codigo_tsa).filter(Boolean)])].sort((a,b)=>a.localeCompare(b,'pt',{numeric:true})); }
+function deptosPermitidos(){ return eu.departamentos && !['admin','financeiro','leitura'].includes(eu.perfil) ? eu.departamentos : opcoes.departamento; }
+function rodopar(n){ if (n.rodopar_lancado) return 'FINALIZADO'; if (n.status==='CANCELADA' || n.status==='CANCELAR') return 'CANCELADA'; return '#N/A'; }
+function valorDe(n, k){ return k==='rodopar' ? rodopar(n) : n[k]; }
 
 /* =====================================================================
    LOGIN
@@ -620,515 +630,414 @@ $('sair').onclick = async () => { await sb.auth.signOut(); location.reload(); };
 async function iniciar(){
   const { data:{ session } } = await sb.auth.getSession();
   if (!session) return;
-  const email = session.user.email.toLowerCase();
-  const { data: u } = await sb.from('nf_usuarios').select('*').eq('email', email).maybeSingle();
-  if (!u || !u.ativo) {
-    await sb.auth.signOut();
-    $('lMsg').textContent = 'Seu login ainda não tem acesso ao painel de notas. Peça ao administrador.';
-    return;
-  }
+  const { data: u } = await sb.from('nf_usuarios').select('*').eq('email', session.user.email.toLowerCase()).maybeSingle();
+  if (!u || !u.ativo) { await sb.auth.signOut(); $('lMsg').textContent = 'Seu login ainda não tem acesso ao painel de notas. Peça ao administrador.'; return; }
   eu = u;
   $('login').classList.add('hide'); $('app').classList.remove('hide');
   $('uNome').textContent = u.nome || u.email; $('uPerfil').textContent = PERFIS[u.perfil];
   document.querySelectorAll('[data-perm]').forEach(el => { if (!pode[el.dataset.perm]()) el.classList.add('hide'); });
-  if (eu.perfil === 'aprovador') aba = 'aprovacao';
-
   await carregarApoio();
-  montarFiltros();
-  irPara(aba);
-  sb.channel('nf_notas_rt').on('postgres_changes', { event:'*', schema:'public', table:'nf_notas' }, () => {
-    clearTimeout(iniciar._rt); iniciar._rt = setTimeout(()=>{ carregarNotas(); carregarKpis(); }, 800);
-  }).subscribe();
+  montarCabecalho();
+  await carregarNotas();
+  contarConferencias();
+  sb.channel('nf_rt').on('postgres_changes', { event:'*', schema:'public', table:'nf_notas' }, p => aoMudar(p)).subscribe();
 }
 
 async function carregarApoio(){
-  const [o, f] = await Promise.all([
-    sb.from('nf_opcoes').select('tipo,valor').order('valor'),
-    sb.from('nf_filiais').select('*').order('codigo_tsa'),
-  ]);
+  const [o, f] = await Promise.all([ sb.from('nf_opcoes').select('tipo,valor').order('valor'), sb.from('nf_filiais').select('*').order('codigo_tsa') ]);
   opcoes = {centro_custo:[],departamento:[],tipo_nota:[],pedido:[]};
   (o.data||[]).forEach(r => (opcoes[r.tipo] ||= []).push(r.valor));
   filiais = f.data || [];
 }
 
 /* =====================================================================
-   NAVEGAÇÃO E LISTAS
+   NAVEGAÇÃO
    ===================================================================== */
 document.querySelectorAll('#nav button').forEach(b => b.onclick = () => irPara(b.dataset.aba));
-
 function irPara(a){
   aba = a;
   document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('ativo', b.dataset.aba===a));
-  $('abaLista').classList.toggle('hide', !['validacao','aprovacao','todas'].includes(a));
-  $('abaEnviar').classList.toggle('hide', a!=='enviar');
+  $('abaNotas').style.display = a==='notas' ? 'flex' : 'none';
   $('abaConf').classList.toggle('hide', a!=='conferencias');
+  $('abaCad').classList.toggle('hide', a!=='cadastros');
+  fecharPop();
   if (a==='conferencias') irConf(confAba);
-  $('abaCadastros').classList.toggle('hide', a!=='cadastros');
-  if (['validacao','aprovacao','todas'].includes(a)) {
-    $('fStatus').disabled = a !== 'todas';
-    if (a !== 'todas') $('fStatus').value = '';
-    carregarNotas(); carregarKpis();
-  }
-  if (a==='enviar') opts($('eDepto'), deptosPermitidos(), '— definir depois —');
   if (a==='cadastros') carregarCadastros();
 }
 
-function deptosPermitidos(){
-  return eu.departamentos && !['admin','financeiro','leitura'].includes(eu.perfil) ? eu.departamentos : opcoes.departamento;
-}
-
-function montarFiltros(){
-  opts($('fStatus'), STATUS, 'Todos');
-  opts($('fDepto'), deptosPermitidos(), 'Todos');
-  ['fStatus','fDepto','fDe','fAte'].forEach(id => $(id).onchange = carregarNotas);
-  $('fBusca').onkeydown = e => { if (e.key==='Enter') carregarNotas(); };
-  $('fLimpar').onclick = () => { ['fBusca','fStatus','fDepto','fDe','fAte'].forEach(id=>$(id).value=''); carregarNotas(); };
-  $('btnExport').onclick = exportar;
-  $('btnNova').onclick = () => abrirNota(null);
-}
-
-function consulta(){
-  let q = sb.from('nf_notas_v').select('*');
-  if (aba==='validacao') q = q.in('status', GRUPO.validacao);
-  else if (aba==='aprovacao') q = q.in('status', GRUPO.aprovacao);
-  else if ($('fStatus').value) q = q.eq('status', $('fStatus').value);
-  if ($('fDepto').value) q = q.eq('departamento', $('fDepto').value);
-  if ($('fDe').value) q = q.gte('data_emissao', $('fDe').value);
-  if ($('fAte').value) q = q.lte('data_emissao', $('fAte').value);
-  const b = $('fBusca').value.trim().replace(/[,()%*]/g,' ').trim();
-  if (b) {
-    const dig = b.replace(/\D/g,'').replace(/^0+/,'');
-    const partes = [`razao_social_emitente.ilike.%${b}%`];
-    if (dig) partes.push(`numero.ilike.%${dig}%`, `cnpj_emitente.ilike.%${dig}%`);
-    q = q.or(partes.join(','));
-  }
-  return q;
-}
-
+/* =====================================================================
+   GRADE
+   ===================================================================== */
 async function carregarNotas(){
-  const ordem = aba==='todas' ? {col:'criado_em',asc:false} : {col:'data_vencimento',asc:true};
-  const { data, error } = await consulta().order(ordem.col, {ascending:ordem.asc, nullsFirst:false}).limit(LIMITE_LISTA);
-  if (error) return toast(erroMsg(error), true);
-  notas = data;
-  desenharTabela();
+  const todas = [];
+  for (let de = 0; ; de += 1000) {
+    const { data, error } = await sb.from('nf_notas_v').select('*').order('id', {ascending:false}).range(de, de+999);
+    if (error) { toast(erroMsg(error), true); break; }
+    todas.push(...data);
+    $('carregando').textContent = `Carregando notas… ${todas.length.toLocaleString('pt-BR')}`;
+    if (data.length < 1000) break;
+  }
+  notas = todas;
+  $('carregando').classList.add('hide');
+  aplicar();
 }
 
-function faltando(n){ return OBRIGATORIOS.filter(c => n[c]==null || n[c]===''); }
-
-function desenharTabela(){
-  const tb = $('tbody');
-  $('vazio').classList.toggle('hide', notas.length>0);
-  tb.innerHTML = notas.map(n => {
-    const p = dias(n.data_emissao, n.data_vencimento);
-    const falta = GRUPO.validacao.includes(n.status) ? faltando(n).length : 0;
-    return `<tr data-id="${n.id}">
-      <td><span class="${stClass(n.status)}">${esc(n.status)}</span>${falta?` <span class="falta" title="Campos a completar">● ${falta}</span>`:''}</td>
-      <td>${esc(n.numero)}</td><td>${esc(n.tipo)}</td><td>${esc(n.codigo_tsa)}</td>
-      <td class="txt">${esc(n.razao_social_emitente || fmtCnpj(n.cnpj_emitente))}${n.fornecedor_cod==null?' <span class="orig" title="CNPJ não está na Base de Fornecedores">sem cadastro</span>':''}</td>
-      <td>${dataBR(n.data_emissao)}</td><td>${dataBR(n.data_vencimento)}</td>
-      <td class="${p!=null && p<45?'prazo-bad':''}">${p==null?'':p+' d'}</td>
-      <td class="num">${brl(n.valor)}</td><td>${esc(n.centro_custo)}</td><td>${esc(n.departamento)}</td><td>${esc(n.possui_pedido)}</td>
-      <td>${n.rodopar_lancado?'<span style="color:var(--ok)" title="'+esc(n.rodopar_usuario||'')+'">✓ '+dataBR(n.rodopar_lancado_em)+'</span>':''}</td>
-      <td><span class="orig">${esc(n.origem)}</span> ${dataBR(n.criado_em)}</td></tr>`;
-  }).join('');
-  tb.querySelectorAll('tr').forEach(tr => tr.onclick = () => abrirNota(notas.find(n => n.id == tr.dataset.id)));
-  const total = notas.reduce((s,n)=>s+Number(n.valor||0),0);
-  $('contagem').textContent = `${notas.length} nota(s)` + (notas.length>=LIMITE_LISTA ? ` — mostrando as ${LIMITE_LISTA} primeiras, use os filtros` : '');
-  $('soma').textContent = 'Total: ' + brl(total);
+function montarCabecalho(){
+  $('cols').innerHTML = COLS.map(c => `<col style="width:${c.w}px">`).join('');
+  $('cab').innerHTML = COLS.map(c => c.k==='arquivo' ? `<th title="Arquivo da nota">📄</th>` :
+    `<th data-k="${c.k}"><div class="th"><span class="tt" title="Ordenar">${esc(c.t)}</span><span class="ord"></span><button class="fil" title="Filtrar">☰</button></div></th>`).join('');
+  $('cab').querySelectorAll('th[data-k]').forEach(th => {
+    th.querySelector('.tt').onclick = () => { const k = th.dataset.k; ordem = { k, dir: ordem.k===k ? -ordem.dir : 1 }; aplicar(); };
+    th.querySelector('.fil').onclick = e => { e.stopPropagation(); abrirFiltro(th.dataset.k, th); };
+  });
 }
 
-async function carregarKpis(){
-  const { data } = await sb.from('nf_notas').select('status,valor,aprovado_em').limit(20000);
+function passaFiltros(n){
+  if (statusOff.has(n.status)) return false;
+  for (const [k, set] of Object.entries(filtros)) {
+    if (set instanceof Set) { if (!set.has(String(valorDe(n,k) ?? ''))) return false; }
+    else if (set && !norm(textoCelula(n,k)).includes(norm(set))) return false;
+  }
+  const b = norm($('busca').value.trim());
+  if (b) {
+    const d = b.replace(/\D/g,'');
+    const alvo = norm([n.numero, n.razao_social_emitente, n.observacao, n.fornecedor_cod].join(' '));
+    if (!alvo.includes(b) && !(d && String(n.cnpj_emitente||'').includes(d.replace(/^0+/,'')))) return false;
+  }
+  return true;
+}
+
+function aplicar(){
+  visiveis = notas.filter(passaFiltros);
+  const { k, dir } = ordem;
+  const num = ['valor','fornecedor_cod','id'].includes(k), numTxt = ['numero','cnpj_emitente','codigo_tsa'].includes(k);
+  visiveis.sort((a,b) => {
+    let x = valorDe(a,k), y = valorDe(b,k);
+    if (x == null || x === '') return 1; if (y == null || y === '') return -1;
+    if (num) return (Number(x) - Number(y)) * dir;
+    if (numTxt) return String(x).localeCompare(String(y), 'pt', {numeric:true}) * dir;
+    return String(x).localeCompare(String(y), 'pt') * dir;
+  });
+  $('cab').querySelectorAll('th[data-k]').forEach(th => {
+    th.querySelector('.ord').textContent = th.dataset.k===ordem.k ? (ordem.dir>0 ? '▲' : '▼') : '';
+    th.querySelector('.fil').classList.toggle('on', !!filtros[th.dataset.k]);
+  });
+  desenharChips();
+  renderizadas = 0; $('corpo').innerHTML = '';
+  maisLinhas();
+  $('rodContagem').innerHTML = `<b>${visiveis.length.toLocaleString('pt-BR')}</b> de ${notas.length.toLocaleString('pt-BR')} notas`;
+  $('rodSoma').innerHTML = `Soma do valor: <b>${brl(visiveis.reduce((s,n)=>s+Number(n.valor||0),0))}</b>`;
+}
+
+function desenharChips(){
+  const cont = {}; notas.forEach(n => cont[n.status] = (cont[n.status]||0)+1);
+  $('chipsStatus').innerHTML = `<button class="chip-f todos" data-s="*">Todos os status</button>` + STATUS.map(([s,b,f]) =>
+    `<button class="chip-f ${statusOff.has(s)?'off':''}" data-s="${esc(s)}" style="background:${b};color:${f}">${esc(s)} <span class="n">${(cont[s]||0).toLocaleString('pt-BR')}</span></button>`).join('');
+  $('chipsStatus').querySelectorAll('button').forEach(b => b.onclick = e => {
+    const s = b.dataset.s;
+    if (s==='*') statusOff = new Set();
+    else if (e.ctrlKey || e.metaKey) { statusOff.has(s) ? statusOff.delete(s) : statusOff.add(s); }   // Ctrl+clique: liga/desliga um
+    else { const so = STATUS.every(([x]) => x===s ? !statusOff.has(x) : statusOff.has(x)); statusOff = so ? new Set() : new Set(STATUS.map(([x])=>x).filter(x=>x!==s)); }
+    aplicar();
+  });
+}
+
+function textoCelula(n, k){
+  const v = valorDe(n, k);
+  if (k==='valor') return brl(v);
+  if (k==='data_emissao' || k==='data_vencimento') return dataBR(v);
+  return v == null ? '' : String(v);
+}
+
+function linhaHTML(n){
+  const vit = n.status==='VALIDAÇÃO';
+  return `<tr data-id="${n.id}">` + COLS.map(c => {
+    const k = c.k, cls = [c.esq?'esq':'', c.dir?'dir':''];
+    if (k==='arquivo') return `<td class="arq" title="Ver arquivo e histórico">${n.arquivo_pdf||n.arquivo_xml ? '📄' : '<span class="sem">·</span>'}</td>`;
+    if (k==='status') return `<td data-k="status">${chipStatus(n.status, pode.status() ? '' : 'ro')}</td>`;
+    if (k==='rodopar') { const r = rodopar(n); return `<td class="${r==='#N/A'?'na':''}" title="${n.rodopar_lancado?esc('Lançada em '+dataBR(n.rodopar_lancado_em)+' por '+(n.rodopar_usuario||'')):''}">${r}</td>`; }
+    if (k==='fornecedor_cod') return `<td>${n.fornecedor_cod ?? '<span class="cod-falta" title="CNPJ fora da Base de Fornecedores">sem cadastro</span>'}</td>`;
+    const v = n[k];
+    if (vit && VITAIS.includes(k) && (v==null || v==='')) cls.push('falta');
+    if (c.ed && pode.editar()) cls.push('ed');
+    return `<td data-k="${k}" class="${cls.join(' ')}" title="${esc(textoCelula(n,k))}">${esc(textoCelula(n,k))}</td>`;
+  }).join('') + '</tr>';
+}
+
+function maisLinhas(){
+  const fim = Math.min(renderizadas + 250, visiveis.length);
+  if (fim <= renderizadas) return;
+  $('corpo').insertAdjacentHTML('beforeend', visiveis.slice(renderizadas, fim).map(linhaHTML).join(''));
+  renderizadas = fim;
+}
+$('gradeWrap').addEventListener('scroll', () => {
+  const w = $('gradeWrap'); if (w.scrollTop + w.clientHeight > w.scrollHeight - 400) maisLinhas();
+});
+$('gradeWrap').addEventListener('wheel', () => fecharPop(), { passive:true });
+$('busca').oninput = () => { clearTimeout(aplicar._t); aplicar._t = setTimeout(aplicar, 250); };
+$('btnLimpar').onclick = () => { filtros = {}; statusOff = new Set(); $('busca').value=''; aplicar(); };
+
+function atualizarLinha(n){
+  const i = notas.findIndex(x => x.id===n.id);
+  if (i>=0) notas[i] = n; else notas.unshift(n);
+  const j = visiveis.findIndex(x => x.id===n.id);
+  if (j>=0) visiveis[j] = n;
+  const tr = $('corpo').querySelector(`tr[data-id="${n.id}"]`);
+  if (tr) tr.outerHTML = linhaHTML(n);
+}
+async function recarregarLinha(id, destacar=false){
+  const { data } = await sb.from('nf_notas_v').select('*').eq('id', id).maybeSingle();
   if (!data) return;
-  const mesIni = new Date(); mesIni.setDate(1); mesIni.setHours(0,0,0,0);
-  const g = (f) => { const l = data.filter(f); return {n:l.length, v:l.reduce((s,x)=>s+Number(x.valor||0),0)}; };
-  const k = [
-    ['Em validação', g(x=>x.status==='VALIDAÇÃO'), 'validacao'],
-    ['Pendente de pedido', g(x=>x.status==='PENDENTE DE PEDIDO'), 'validacao'],
-    ['Rejeitadas', g(x=>x.status==='REJEITADA'), 'validacao'],
-    ['Em aprovação', g(x=>x.status==='APROVAÇÃO'), 'aprovacao'],
-    ['Aprovadas no mês', g(x=>x.status==='OK' && x.aprovado_em && new Date(x.aprovado_em)>=mesIni), 'todas'],
-  ];
-  $('kpis').innerHTML = k.map(([r,v,a])=>`<div class="kpi" data-a="${a}"><div class="rot">${r}</div><div class="num">${v.n}</div><div class="val">${brl(v.v)}</div></div>`).join('');
-  $('kpis').querySelectorAll('.kpi').forEach(el => el.onclick = () => irPara(el.dataset.a));
-  $('bValid').textContent = data.filter(x=>GRUPO.validacao.includes(x.status)).length;
-  $('bAprov').textContent = data.filter(x=>x.status==='APROVAÇÃO').length;
-  contarConferencias();
+  const nova = !notas.some(x => x.id===id);
+  if (nova) { notas.unshift(data); if (passaFiltros(data)) { visiveis.unshift(data); $('corpo').insertAdjacentHTML('afterbegin', linhaHTML(data)); renderizadas++; } desenharChips(); }
+  else atualizarLinha(data);
+  if (destacar) { const tr = $('corpo').querySelector(`tr[data-id="${id}"]`); tr?.classList.add('novo'); }
+  $('rodContagem').innerHTML = `<b>${visiveis.length.toLocaleString('pt-BR')}</b> de ${notas.length.toLocaleString('pt-BR')} notas`;
+}
+function aoMudar(p){
+  if (p.eventType==='DELETE') { notas = notas.filter(n=>n.id!==p.old.id); $('corpo').querySelector(`tr[data-id="${p.old.id}"]`)?.remove(); return; }
+  clearTimeout(aoMudar['t'+p.new.id]);
+  aoMudar['t'+p.new.id] = setTimeout(() => recarregarLinha(p.new.id, p.eventType==='INSERT'), 400);
 }
 
-/* =====================================================================
-   GAVETA DA NOTA
-   ===================================================================== */
-$('gFechar').onclick = fecharNota;
-$('gaveta').onclick = e => { if (e.target.id==='gaveta') fecharNota(); };
-document.addEventListener('keydown', e => { if (e.key==='Escape' && !$('gaveta').classList.contains('hide')) fecharNota(); });
-function fecharNota(){ $('gaveta').classList.add('hide'); $('gPdf').src='about:blank'; notaAberta=null; }
+/* ---------- cliques na grade */
+$('corpo').addEventListener('click', e => {
+  const td = e.target.closest('td'); if (!td || td.classList.contains('editando')) return;
+  const tr = td.closest('tr'); const n = notas.find(x => x.id == tr.dataset.id); if (!n) return;
+  if (td.classList.contains('arq')) return abrirArquivo(n);
+  if (td.dataset.k==='status') { if (pode.status()) abrirStatus(n, td); return; }
+  if (td.classList.contains('ed')) editarCelula(n, td);
+});
 
-async function abrirNota(n){
-  notaAberta = n ? {...n} : { status:'VALIDAÇÃO', origem:'MANUAL' };
-  const nova = !n;
-  const editavel = nova ? pode.lancar() : pode.editar(n);
-
-  $('gTitulo').textContent = nova ? 'Nova nota (manual)' : `NF ${n.numero} · ${n.razao_social_emitente || fmtCnpj(n.cnpj_emitente)}`;
-  $('gStatus').innerHTML = `<span class="${stClass(notaAberta.status)}">${esc(notaAberta.status)}</span>`;
-
-  opts($('n_tipo'), opcoes.tipo_nota, '');
-  opts($('n_codigo_tsa'), [...new Set(filiais.map(f=>f.codigo_tsa))].map(c=>({v:c,t:c + (filiais.find(f=>f.codigo_tsa===c)?.nome ? ' · '+filiais.find(f=>f.codigo_tsa===c).nome : '')})), '');
-  opts($('n_possui_pedido'), opcoes.pedido, '');
-  opts($('n_centro_custo'), opcoes.centro_custo, '');
-  opts($('n_departamento'), deptosPermitidos(), '');
-  opts($('n_status'), STATUS);
-
-  for (const c of CAMPOS) {
-    const el = $('n_'+c); let v = notaAberta[c] ?? '';
-    if (c==='valor' && v!=='') v = Number(v).toLocaleString('pt-BR',{minimumFractionDigits:2});
-    if (c==='cnpj_emitente' || c==='cnpj_tomador') v = v ? fmtCnpj(v) : '';
-    // valor fora da lista (ex.: vindo da planilha antiga) continua visível
-    if (el.tagName==='SELECT' && v && ![...el.options].some(o=>o.value==v)) el.insertAdjacentHTML('beforeend', `<option>${esc(v)}</option>`);
-    el.value = v; el.disabled = !editavel;
-  }
-  $('n_status').value = notaAberta.status;
-  $('wrapStatus').classList.toggle('hide', nova || !pode.statusLivre());
-
-  // avisos
-  const av = [];
-  if (notaAberta.status==='REJEITADA' && notaAberta.motivo_rejeicao) av.push(`<div class="aviso bad"><b>Rejeitada:</b> ${esc(notaAberta.motivo_rejeicao)}</div>`);
-  if (notaAberta.observacao && notaAberta.origem!=='MANUAL') av.push(`<div class="aviso">${esc(notaAberta.observacao)}</div>`);
-  if (!nova && notaAberta.fornecedor_cod==null) av.push(`<div class="aviso">CNPJ ${esc(fmtCnpj(notaAberta.cnpj_emitente))} não está na Base de Fornecedores.</div>`);
-  const p = dias(notaAberta.data_emissao, notaAberta.data_vencimento);
-  if (notaAberta.qive_cancelada_em && notaAberta.status!=='CANCELADA') av.push(`<div class="aviso bad">O Qive mostra esta nota como <b>cancelada</b> em ${dataBR(notaAberta.qive_cancelada_em)}.</div>`);
-  if (p!=null && p<45) av.push(`<div class="aviso">Prazo de ${p} dias entre emissão e vencimento (padrão: 45).</div>`);
-  $('gAvisos').innerHTML = av.join('');
-
-  montarBotoes(nova, editavel);
-
-  // arquivos
-  const temArq = !nova && (notaAberta.arquivo_pdf || notaAberta.arquivo_xml);
-  $('gCorpo').classList.toggle('sem-arq', !temArq);
-  $('gVisu').classList.toggle('hide', !temArq);
-  $('gPdf').classList.add('hide'); $('gXml').classList.add('hide');
-  if (temArq) {
-    const tabs = [];
-    if (notaAberta.arquivo_pdf) tabs.push(['PDF', notaAberta.arquivo_pdf]);
-    if (notaAberta.arquivo_xml) tabs.push(['XML', notaAberta.arquivo_xml]);
-    $('gVisuTabs').innerHTML = tabs.map(([t],i)=>`<button class="btn sm" data-i="${i}">${t}</button>`).join('') + `<button class="btn sm" id="gBaixar" style="margin-left:auto">Baixar</button>`;
-    const mostrar = async i => {
-      const [t, path] = tabs[i];
-      const { data, error } = await sb.storage.from(BUCKET).createSignedUrl(path, 600);
-      if (error) return toast('Não foi possível abrir o arquivo: ' + error.message, true);
-      $('gBaixar').onclick = () => window.open(data.signedUrl, '_blank');
-      if (t==='PDF') { $('gXml').classList.add('hide'); $('gPdf').classList.remove('hide'); $('gPdf').src = data.signedUrl; }
-      else { $('gPdf').classList.add('hide'); $('gXml').classList.remove('hide'); $('gXml').textContent = 'Carregando…';
-        const r = await fetch(data.signedUrl); $('gXml').textContent = formatarXml(await r.text()); }
-    };
-    $('gVisuTabs').querySelectorAll('[data-i]').forEach(b => b.onclick = () => mostrar(+b.dataset.i));
-    mostrar(0);
-  }
-
-  // histórico
-  $('gHist').innerHTML = '';
-  if (!nova) {
-    const { data } = await sb.from('nf_historico').select('*').eq('nota_id', n.id).order('quando', {ascending:false});
-    $('gHist').innerHTML = (data||[]).map(h => {
-      const o = h.acao==='status' ? `${esc(h.de_status)} → <b>${esc(h.para_status)}</b>` : h.acao==='criada' ? `criada (${esc(h.detalhes?.origem||'')})` : 'editada';
-      return `<li>${dataHoraBR(h.quando)} · ${esc(h.quem||'')} · ${o}${h.detalhes?.motivo?' — '+esc(h.detalhes.motivo):''}</li>`;
-    }).join('') || '<li>Sem registros.</li>';
-  }
-
-  $('gaveta').classList.remove('hide');
-}
-
-function formatarXml(x){
-  let pad = 0;
-  return x.replace(/>\s*</g,'><').replace(/(>)(<)(\/*)/g,'$1\n$2$3').split('\n').map(l=>{
-    if (/^<\//.test(l)) pad = Math.max(pad-1,0);
-    const s = '  '.repeat(pad) + l;
-    if (/^<[^!?\/][^>]*[^\/]>$/.test(l) && !/<\//.test(l)) pad++;
-    return s;
-  }).join('\n');
-}
-
-function montarBotoes(nova, editavel){
-  const pe = $('gPe'); pe.innerHTML = '';
-  const add = (txt, cls, fn, esq=false) => {
-    const b = document.createElement('button'); b.className = 'btn '+cls; b.textContent = txt;
-    b.onclick = async () => { b.disabled = true; try { await fn(); } catch(e){ toast(erroMsg(e), true); } b.disabled = false; };
-    (esq ? pe.querySelector('.esq') : pe).appendChild(b);
-  };
-  pe.innerHTML = '<div class="esq"></div>';
-  const st = notaAberta.status;
-
-  if (!nova && eu.perfil==='admin') add('Excluir', 'bad', excluirNota, true);
-
-  if (nova) {
-    add('Salvar em validação', '', () => salvar('VALIDAÇÃO'));
-    add('Salvar e enviar para aprovação', 'pri', () => salvar('APROVAÇÃO', true));
-    return;
-  }
-  if (editavel) {
-    add('Salvar', '', () => salvar(pode.statusLivre() ? $('n_status').value : null));
-    if (GRUPO.validacao.includes(st)) {
-      if (st!=='PENDENTE DE PEDIDO') add('Pendente de pedido', '', () => salvar('PENDENTE DE PEDIDO'));
-      add('Enviar para aprovação', 'pri', () => salvar('APROVAÇÃO', true));
-    }
-  }
-  if (st==='APROVAÇÃO' && pode.aprovar()) {
-    add('Rejeitar', 'bad', rejeitar);
-    add('Aprovar', 'ok', () => mudarStatus('OK'));
-  }
-}
-
-function lerForm(){
-  const d = {};
-  for (const c of CAMPOS) {
-    let v = $('n_'+c).value.trim();
-    if (c==='valor') v = v ? Number(v.replace(/[^\d,.-]/g,'').replace(/\.(?=\d{3}(\D|$))/g,'').replace(',','.')) : null;
-    else if (c==='cnpj_emitente' || c==='cnpj_tomador' || c==='numero') v = v.replace(/\D/g,'') || null;
-    else v = v || null;
-    d[c] = v;
-  }
-  if (d.valor!=null && isNaN(d.valor)) throw new Error('Valor inválido');
-  return d;
-}
-
-async function salvar(novoStatus, validar=false){
-  const d = lerForm();
-  if (validar) {
-    const f = OBRIGATORIOS.filter(c => d[c]==null || d[c]==='');
-    if (f.length) {
-      const nomes = f.map(c => $('n_'+c).closest('label').querySelector('span').textContent);
-      throw new Error('Complete antes de enviar: ' + nomes.join(', '));
-    }
-  }
-  if (novoStatus) d.status = novoStatus;
-
-  if (!notaAberta.id) {
-    const cnpj = (d.cnpj_emitente||'').replace(/^0+/,''), num = (d.numero||'').replace(/^0+/,'');
-    const { data: dup } = await sb.from('nf_notas').select('id,status').eq('numero', num).eq('cnpj_emitente', cnpj).limit(1);
-    if (dup?.length && !confirm(`Já existe a NF ${num} deste fornecedor (status ${dup[0].status}). Lançar mesmo assim?`)) return;
-    d.origem = 'MANUAL';
-    const { error } = await sb.from('nf_notas').insert(d);
-    if (error) throw error;
-    toast('Nota lançada.');
+/* ---------- edição na célula */
+function editarCelula(n, td){
+  fecharPop();
+  const c = COLS.find(x => x.k===td.dataset.k);
+  const v = n[c.k];
+  td.classList.add('editando');
+  let el;
+  if (c.ed==='lista') {
+    const ops = [...new Set([...(c.op()||[]), ...(v ? [v] : [])])];
+    el = document.createElement('select');
+    el.innerHTML = `<option value=""></option>` + ops.map(o => `<option ${o==v?'selected':''}>${esc(o)}</option>`).join('');
   } else {
-    const { error } = await sb.from('nf_notas').update(d).eq('id', notaAberta.id);
-    if (error) throw error;
-    toast(novoStatus==='APROVAÇÃO' ? 'Enviada para aprovação.' : 'Nota salva.');
+    el = document.createElement('input');
+    if (c.ed==='data') { el.type = 'date'; el.value = v || ''; }
+    else if (c.ed==='valor') { el.inputMode = 'decimal'; el.value = v==null ? '' : Number(v).toLocaleString('pt-BR',{minimumFractionDigits:2}); }
+    else { el.value = v ?? ''; if (c.ed==='num') el.inputMode = 'numeric'; }
   }
-  fecharNota(); carregarNotas(); carregarKpis();
+  td.textContent = ''; td.appendChild(el); el.focus(); if (el.select) el.select();
+  let feito = false;
+  const sair = async (salvar) => {
+    if (feito) return; feito = true;
+    if (!salvar) return atualizarLinha(n);
+    let nv = el.value.trim();
+    if (c.ed==='valor') { nv = nv ? Number(nv.replace(/[^\d,.-]/g,'').replace(/\.(?=\d{3}(\D|$))/g,'').replace(',','.')) : null; if (nv!=null && isNaN(nv)) { toast('Valor inválido', true); return atualizarLinha(n); } }
+    else if (c.ed==='num') nv = nv.replace(/\D/g,'') || null;
+    else nv = nv || null;
+    const antigo = c.ed==='valor' && v!=null ? Number(v) : (v ?? null);
+    if (nv === antigo || String(nv) === String(antigo)) return atualizarLinha(n);
+    if ((c.k==='numero' || c.k==='cnpj_emitente') && !nv) { toast('NF e CNPJ não podem ficar vazios', true); return atualizarLinha(n); }
+    const { error } = await sb.from('nf_notas').update({ [c.k]: nv }).eq('id', n.id);
+    if (error) { toast(erroMsg(error), true); return atualizarLinha(n); }
+    n[c.k] = nv; atualizarLinha(n);
+    if (['cnpj_emitente','numero'].includes(c.k)) recarregarLinha(n.id);
+  };
+  el.addEventListener('keydown', e => {
+    if (e.key==='Enter') { e.preventDefault(); sair(true); }
+    if (e.key==='Escape') { e.preventDefault(); sair(false); }
+    if (e.key==='Tab') { e.preventDefault(); sair(true).then(() => { // vai para a próxima célula editável
+      const tr = $('corpo').querySelector(`tr[data-id="${n.id}"]`); if (!tr) return;
+      const tds = [...tr.querySelectorAll('td.ed')]; const i = tds.findIndex(x => x.dataset.k===c.k);
+      const prox = tds[e.shiftKey ? i-1 : i+1]; if (prox) editarCelula(notas.find(x=>x.id===n.id), prox); }); }
+  });
+  el.addEventListener('blur', () => sair(true));
+  if (el.tagName==='SELECT') el.addEventListener('change', () => el.blur());
 }
 
-async function mudarStatus(st, extra={}){
-  const { error } = await sb.from('nf_notas').update({ status: st, ...extra }).eq('id', notaAberta.id);
-  if (error) throw error;
-  toast(st==='OK' ? 'Nota aprovada.' : 'Status alterado.');
-  fecharNota(); carregarNotas(); carregarKpis();
+/* ---------- status em botões */
+let popAtual = null;
+function fecharPop(){ popAtual?.remove(); popAtual = null; }
+document.addEventListener('mousedown', e => { if (popAtual && !popAtual.contains(e.target)) fecharPop(); });
+document.addEventListener('keydown', e => { if (e.key==='Escape') { fecharPop(); fecharArquivo(); } });
+function posicionar(pop, ref){
+  document.body.appendChild(pop);
+  const r = ref.getBoundingClientRect(), h = pop.offsetHeight, w = pop.offsetWidth;
+  let top = r.bottom + 4; if (top + h > innerHeight - 8) top = Math.max(8, r.top - h - 4);
+  pop.style.top = top + 'px'; pop.style.left = Math.max(8, Math.min(r.left, innerWidth - w - 8)) + 'px';
+  popAtual = pop;
 }
-async function rejeitar(){
-  const m = prompt('Motivo da rejeição (volta para quem lançou corrigir):');
-  if (!m) return;
-  await mudarStatus('REJEITADA', { motivo_rejeicao: m });
-}
-async function excluirNota(){
-  if (!confirm(`Excluir definitivamente a NF ${notaAberta.numero}? O histórico também será apagado.`)) return;
-  const { error } = await sb.from('nf_notas').delete().eq('id', notaAberta.id);
-  if (error) throw error;
-  const arqs = [notaAberta.arquivo_pdf, notaAberta.arquivo_xml].filter(Boolean);
-  if (arqs.length) await sb.storage.from(BUCKET).remove(arqs); // pode falhar sem permissão; o arquivo fica guardado
-  toast('Nota excluída.'); fecharNota(); carregarNotas(); carregarKpis();
+function abrirStatus(n, td){
+  fecharPop();
+  const pop = document.createElement('div'); pop.className = 'pop pop-status';
+  pop.innerHTML = STATUS.map(([s,b,f]) => `<button class="st ${s===n.status?'atual':''}" data-s="${esc(s)}" style="background:${b};color:${f}">${esc(s)}</button>`).join('');
+  pop.querySelectorAll('button').forEach(b => b.onclick = async () => {
+    const s = b.dataset.s; fecharPop();
+    if (s === n.status) return;
+    const antes = n.status; n.status = s; atualizarLinha(n);
+    const { error } = await sb.from('nf_notas').update({ status: s }).eq('id', n.id);
+    if (error) { n.status = antes; atualizarLinha(n); return toast(erroMsg(error), true); }
+    desenharChips();
+  });
+  posicionar(pop, td);
 }
 
-/* =====================================================================
-   EXPORTAR
-   ===================================================================== */
-async function exportar(){
-  const { data, error } = await consulta().order('data_emissao', {ascending:true}).limit(20000);
+/* ---------- filtro por coluna (igual ao da planilha) */
+function abrirFiltro(k, th){
+  fecharPop();
+  const c = COLS.find(x => x.k===k);
+  const pop = document.createElement('div'); pop.className = 'pop pop-filtro';
+  let html = `<div class="ordena"><button class="btn sm" data-o="1">Ordenar A → Z</button><button class="btn sm" data-o="-1">Z → A</button></div>`;
+  if (c.filtro==='lista') {
+    const base = notas.filter(n => { const f = filtros[k]; delete filtros[k]; const ok = passaFiltros(n); if (f) filtros[k] = f; return ok; });
+    const cont = new Map(); base.forEach(n => { const v = String(valorDe(n,k) ?? ''); cont.set(v, (cont.get(v)||0)+1); });
+    const vals = [...cont.keys()].sort((a,b) => a.localeCompare(b,'pt',{numeric:true}));
+    const atual = filtros[k];
+    html += `<input placeholder="Pesquisar" id="fBusca" style="width:100%">
+      <div class="acoes"><button class="lnk" id="fTodos">Selecionar tudo</button><button class="lnk" id="fNenhum">Limpar</button></div>
+      <div class="lista">${vals.map(v => `<label data-v="${esc(norm(v))}"><input type="checkbox" value="${esc(v)}" ${!atual || atual.has(v) ? 'checked' : ''}> ${v ? esc(v) : '<i class="sem">(vazias)</i>'}<span class="q">${cont.get(v)}</span></label>`).join('')}</div>`;
+  } else {
+    html += `<input placeholder="Contém…" id="fTexto" style="width:100%" value="${esc(typeof filtros[k]==='string' ? filtros[k] : '')}">`;
+  }
+  html += `<div class="acoes" style="justify-content:flex-end"><button class="btn sm" id="fLimpar">Limpar filtro</button><button class="btn sm pri" id="fOk">OK</button></div>`;
+  pop.innerHTML = html;
+  pop.querySelectorAll('[data-o]').forEach(b => b.onclick = () => { ordem = { k, dir: +b.dataset.o }; fecharPop(); aplicar(); });
+  const q = s => pop.querySelector(s);
+  if (q('#fBusca')) {
+    q('#fBusca').oninput = e => { const t = norm(e.target.value); pop.querySelectorAll('.lista label').forEach(l => l.style.display = l.dataset.v.includes(t) ? '' : 'none'); };
+    q('#fTodos').onclick = () => pop.querySelectorAll('.lista label').forEach(l => { if (l.style.display!=='none') l.querySelector('input').checked = true; });
+    q('#fNenhum').onclick = () => pop.querySelectorAll('.lista input').forEach(i => i.checked = false);
+  }
+  q('#fLimpar').onclick = () => { delete filtros[k]; fecharPop(); aplicar(); };
+  q('#fOk').onclick = () => {
+    if (q('#fTexto')) { const t = q('#fTexto').value.trim(); t ? filtros[k] = t : delete filtros[k]; }
+    else { const tudo = [...pop.querySelectorAll('.lista input')]; const sel = tudo.filter(i=>i.checked).map(i=>i.value);
+      sel.length === tudo.length ? delete filtros[k] : filtros[k] = new Set(sel); }
+    fecharPop(); aplicar();
+  };
+  pop.addEventListener('keydown', e => { if (e.key==='Enter') q('#fOk').click(); });
+  posicionar(pop, th);
+  (q('#fBusca') || q('#fTexto'))?.focus();
+}
+
+/* ---------- nova linha manual */
+$('btnNova').onclick = () => { $('mNum').value=''; $('mCnpj').value=''; $('mNova').classList.remove('hide'); $('mNum').focus(); };
+$('mCancelar').onclick = () => $('mNova').classList.add('hide');
+$('mCriar').onclick = async () => {
+  const numero = $('mNum').value.replace(/\D/g,''), cnpj = $('mCnpj').value.replace(/\D/g,'');
+  if (!numero || !cnpj) return toast('Informe o número e o CNPJ', true);
+  const { data, error } = await sb.from('nf_notas').insert({ numero, cnpj_emitente: cnpj, status:'VALIDAÇÃO', origem:'MANUAL' }).select('id').single();
   if (error) return toast(erroMsg(error), true);
-  const linhas = data.map(n => ({
-    'Status': n.status, 'NF': n.numero, 'Tipo de Nota': n.tipo, 'TSA': n.codigo_tsa,
-    'Centro de Custo': n.centro_custo, 'Departamento': n.departamento,
-    'CNPJ do Fornecedor': n.cnpj_emitente, 'COD.': n.fornecedor_cod, 'Razão Social Fornecedor': n.razao_social_emitente,
-    'Data de Emissão': n.data_emissao ? new Date(n.data_emissao+'T12:00') : null, 'Valor da NF': n.valor != null ? Number(n.valor) : null,
+  $('mNova').classList.add('hide');
+  await recarregarLinha(data.id, true);
+  $('gradeWrap').scrollTop = 0;
+};
+
+/* ---------- exportar */
+$('btnExport').onclick = () => {
+  const linhas = visiveis.map(n => ({
+    'NF': n.numero ? Number(n.numero) || n.numero : '', 'Tipo de Nota': n.tipo, 'TSA': n.codigo_tsa ? Number(n.codigo_tsa) || n.codigo_tsa : '',
+    'Centro de Custo': n.centro_custo, 'Departamento': n.departamento, 'CNPJ do Fornecedor': n.cnpj_emitente ? Number(n.cnpj_emitente) : '',
+    'COD.': n.fornecedor_cod, 'Razão Social Fornecedor': n.razao_social_emitente,
+    'Data de Emissão': n.data_emissao ? new Date(n.data_emissao+'T12:00') : null, 'Valor da NF': n.valor!=null ? Number(n.valor) : null,
     'Possui Pedido de Compra': n.possui_pedido, 'Data de Vencimento': n.data_vencimento ? new Date(n.data_vencimento+'T12:00') : null,
-    'Prazo (dias)': dias(n.data_emissao, n.data_vencimento), 'Observação': n.observacao, 'Motivo rejeição': n.motivo_rejeicao,
-    'Rodopar': n.rodopar_lancado ? 'LANÇADA' : '', 'Lançada no Rodopar em': n.rodopar_lancado_em ? new Date(n.rodopar_lancado_em+'T12:00') : null,
-    'Origem': n.origem, 'Chave de acesso': n.chave_acesso, 'Lançada em': n.criado_em ? new Date(n.criado_em) : null, 'Lançada por': n.criado_por,
-    'Aprovada por': n.aprovado_por, 'Aprovada em': n.aprovado_em ? new Date(n.aprovado_em) : null,
+    'Status': n.status, 'Observação': n.observacao, 'RODOPAR': rodopar(n),
+    'Chave de acesso': n.chave_acesso, 'Origem': n.origem, 'Lançada em': n.criado_em ? new Date(n.criado_em) : null, 'Lançada por': n.criado_por,
   }));
   const ws = XLSX.utils.json_to_sheet(linhas, { cellDates:true, dateNF:'dd/mm/yyyy' });
-  ws['!cols'] = Object.keys(linhas[0]||{}).map(k => ({ wch: Math.max(12, k.length+2) }));
-  const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Notas');
-  XLSX.writeFile(wb, `Notas_Fiscais_${new Date().toISOString().slice(0,10)}.xlsx`);
-}
+  ws['!cols'] = Object.keys(linhas[0]||{}).map(k => ({ wch: Math.max(10, k.length+2) }));
+  const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'NOTAS');
+  XLSX.writeFile(wb, `Controle_de_Notas_${new Date().toISOString().slice(0,10)}.xlsx`);
+};
 
 /* =====================================================================
-   ENVIAR ARQUIVOS
+   ENVIO DE PDFs (lê as informações e cria a linha)
    ===================================================================== */
-const drop = $('drop');
-drop.onclick = () => $('eArq').click();
-drop.ondragover = e => { e.preventDefault(); drop.classList.add('sobre'); };
-drop.ondragleave = () => drop.classList.remove('sobre');
-drop.ondrop = e => { e.preventDefault(); drop.classList.remove('sobre'); enviarArquivos([...e.dataTransfer.files]); };
-$('eArq').onchange = e => { enviarArquivos([...e.target.files]); e.target.value=''; };
+$('btnPdf').onclick = () => $('arqPdf').click();
+$('arqPdf').onchange = e => { enviar([...e.target.files]); e.target.value=''; };
+let arrastando = 0;
+$('gradeWrap').addEventListener('dragenter', e => { if (!pode.lancar() || !e.dataTransfer.types.includes('Files')) return; arrastando++; $('soltar').classList.remove('hide'); });
+$('gradeWrap').addEventListener('dragleave', () => { if (--arrastando <= 0) { arrastando = 0; $('soltar').classList.add('hide'); } });
+$('gradeWrap').addEventListener('dragover', e => { if (pode.lancar()) e.preventDefault(); });
+$('gradeWrap').addEventListener('drop', e => { e.preventDefault(); arrastando = 0; $('soltar').classList.add('hide'); if (pode.lancar()) enviar([...e.dataTransfer.files]); });
+$('envFechar').onclick = () => $('envio').classList.add('hide');
 
 const lerBase64 = f => new Promise((ok, falha) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = falha; r.readAsDataURL(f); });
 
-async function enviarArquivos(arquivos){
+async function enviar(arquivos){
   arquivos = arquivos.filter(f => /\.(pdf|xml)$/i.test(f.name));
-  if (!arquivos.length) return toast('Envie arquivos .pdf ou .xml', true);
-  // XML primeiro: assim o PDF da mesma nota só é anexado, sem gastar IA
-  arquivos.sort((a,b) => (/\.xml$/i.test(b.name)) - (/\.xml$/i.test(a.name)));
-  const lista = $('listaEnvio');
+  if (!arquivos.length) return toast('Envie arquivos .pdf (ou .xml)', true);
+  arquivos.sort((a,b) => (/\.xml$/i.test(b.name)) - (/\.xml$/i.test(a.name)));   // XML antes: o PDF da mesma nota só é anexado
+  $('envio').classList.remove('hide');
   const itens = arquivos.map(f => {
-    const div = document.createElement('div');
-    div.innerHTML = `<span class="nome">${esc(f.name)}</span><span class="res" style="color:var(--muted)">na fila</span>`;
-    lista.prepend(div); return div;
+    const d = document.createElement('div'); d.className = 'it';
+    d.innerHTML = `<span class="nome">${esc(f.name)}</span><span class="res">na fila</span>`;
+    $('envItens').prepend(d); return d;
   });
+  let ok = 0;
   for (let i=0; i<arquivos.length; i++) {
     const f = arquivos[i], res = itens[i].querySelector('.res');
-    res.textContent = /\.pdf$/i.test(f.name) ? 'lendo PDF…' : 'lendo XML…';
+    $('envTitulo').textContent = `Lendo notas… ${i+1} de ${arquivos.length}`;
+    res.textContent = /\.pdf$/i.test(f.name) ? 'lendo o PDF…' : 'lendo o XML…';
     try {
       if (f.size > 8*1024*1024) throw new Error('arquivo maior que 8 MB');
-      const r = await chamarFuncao('nf-ingest', { nome: f.name, base64: await lerBase64(f), departamento: $('eDepto').value || undefined });
-      const txt = { criada: `✓ NF ${r.dados?.numero} criada (${r.origem})`, anexada: '✓ anexada a nota existente', duplicada: '• já estava no painel', ignorado: '• ' + (r.motivo||'ignorado') }[r.acao] || r.acao;
-      res.textContent = txt; res.style.color = r.acao==='criada' || r.acao==='anexada' ? 'var(--ok)' : 'var(--muted)';
-    } catch(e) {
-      res.textContent = '✕ ' + erroMsg(e); res.style.color = 'var(--bad)';
-    }
+      const r = await chamarFuncao('nf-ingest', { nome: f.name, base64: await lerBase64(f) });
+      const msg = { criada: `✓ NF ${r.dados?.numero} — ${brl(r.dados?.valor)}`, anexada: '✓ anexada à nota que já existia', duplicada: '• essa nota já estava no painel', ignorado: '• ' + (r.motivo||'ignorado') }[r.acao] || r.acao;
+      res.textContent = msg; res.style.color = ['criada','anexada'].includes(r.acao) ? 'var(--ok)' : 'var(--muted)';
+      if (r.nota_id) await recarregarLinha(r.nota_id, r.acao==='criada');
+      if (r.acao==='criada') ok++;
+    } catch(e) { res.textContent = '✕ ' + erroMsg(e); res.style.color = 'var(--bad)'; }
   }
-  carregarKpis();
+  $('envTitulo').textContent = `Pronto: ${ok} nota(s) nova(s) — complete as células amarelas`;
+  if (ok) { $('gradeWrap').scrollTop = 0; }
 }
 
 /* =====================================================================
-   CADASTROS
+   ARQUIVO + HISTÓRICO
    ===================================================================== */
-async function carregarCadastros(){
-  $('secUsuarios').classList.toggle('hide', !pode.usuarios());
-  if (pode.usuarios()) carregarUsuarios();
-  await carregarApoio();
-  desenharFiliais(); desenharOpcoes();
-  const { count } = await sb.from('nf_fornecedores').select('cnpj', { count:'exact', head:true });
-  $('fornTotal').textContent = `${(count||0).toLocaleString('pt-BR')} fornecedores cadastrados`;
-}
-
-// --- usuários
-async function carregarUsuarios(){
-  const { data } = await sb.from('nf_usuarios').select('*').order('nome');
-  $('tUsuarios').innerHTML = (data||[]).map(u => `<tr>
-    <td>${esc(u.nome)}</td><td>${esc(u.email)}</td><td>${PERFIS[u.perfil]}</td><td>${esc(u.setor)}</td>
-    <td class="txt">${u.departamentos ? esc(u.departamentos.join(', ')) : '<span style="color:var(--muted)">todos</span>'}</td>
-    <td>${u.ativo?'Sim':'<b style="color:var(--bad)">Não</b>'}</td><td><button class="btn sm" data-e="${esc(u.email)}">Editar</button></td></tr>`).join('');
-  $('tUsuarios').querySelectorAll('button').forEach(b => b.onclick = () => formUsuario(data.find(u=>u.email===b.dataset.e)));
-}
-function formUsuario(u){
-  $('formUsuario').classList.remove('hide');
-  $('uEmail').value = u?.email||''; $('uEmail').disabled = !!u;
-  $('uNomeF').value = u?.nome||''; $('uPerfilF').value = u?.perfil||'lancador';
-  $('uSetor').value = u?.setor||''; $('uSenha').value = ''; $('uAtivo').checked = u ? u.ativo : true;
-  $('uDeps').innerHTML = opcoes.departamento.map(d => `<label><input type="checkbox" value="${esc(d)}" ${u?.departamentos?.includes(d)?'checked':''}> ${esc(d)}</label>`).join('');
-  $('formUsuario').scrollIntoView({behavior:'smooth'});
-}
-$('btnNovoUsuario').onclick = () => formUsuario(null);
-$('uCancelar').onclick = () => $('formUsuario').classList.add('hide');
-$('uSalvar').onclick = async () => {
-  try {
-    const deps = [...$('uDeps').querySelectorAll('input:checked')].map(i=>i.value);
-    const r = await chamarFuncao('nf-usuarios', {
-      acao:'salvar', email:$('uEmail').value, nome:$('uNomeF').value.trim(), perfil:$('uPerfilF').value,
-      setor:$('uSetor').value.trim(), departamentos: deps.length ? deps : null, ativo:$('uAtivo').checked,
-      senha: $('uSenha').value || undefined,
-    });
-    toast(r.loginCriado ? 'Usuário criado. Passe o e-mail e a senha inicial para a pessoa.' : 'Usuário salvo.');
-    $('formUsuario').classList.add('hide'); carregarUsuarios();
-  } catch(e){ toast(erroMsg(e), true); }
-};
-
-// --- filiais
-function desenharFiliais(){
-  $('tFiliais').innerHTML = filiais.map(f => `<tr><td>${fmtCnpj(f.cnpj)}</td><td>${esc(f.codigo_tsa)}</td><td>${esc(f.nome)}</td>
-    <td><button class="btn sm bad" data-c="${f.cnpj}">Remover</button></td></tr>`).join('');
-  $('tFiliais').querySelectorAll('button').forEach(b => b.onclick = async () => {
-    if (!confirm('Remover esta filial?')) return;
-    const { error } = await sb.from('nf_filiais').delete().eq('cnpj', b.dataset.c);
+$('gFechar').onclick = fecharArquivo;
+$('gaveta').onclick = e => { if (e.target.id==='gaveta') fecharArquivo(); };
+function fecharArquivo(){ $('gaveta').classList.add('hide'); $('gPdf').src = 'about:blank'; }
+async function abrirArquivo(n){
+  $('gTitulo').textContent = `NF ${n.numero} · ${n.razao_social_emitente || fmtCnpj(n.cnpj_emitente)}`;
+  $('gExcluir').classList.toggle('hide', eu.perfil!=='admin');
+  $('gExcluir').onclick = async () => {
+    if (!confirm(`Excluir definitivamente a NF ${n.numero}?`)) return;
+    const { error } = await sb.from('nf_notas').delete().eq('id', n.id);
     if (error) return toast(erroMsg(error), true);
-    await carregarApoio(); desenharFiliais();
-  });
+    notas = notas.filter(x => x.id!==n.id); aplicar(); fecharArquivo(); toast('Nota excluída.');
+  };
+  const tabs = []; if (n.arquivo_pdf) tabs.push(['PDF', n.arquivo_pdf]); if (n.arquivo_xml) tabs.push(['XML', n.arquivo_xml]);
+  $('gPdf').classList.add('hide'); $('gXml').classList.add('hide'); $('gSemArq').classList.toggle('hide', tabs.length>0);
+  $('gTabs').classList.toggle('hide', !tabs.length);
+  $('gTabs').innerHTML = tabs.map(([t],i)=>`<button class="btn sm" data-i="${i}">${t}</button>`).join('') + `<button class="btn sm" id="gBaixar" style="margin-left:auto">Abrir em nova aba</button>`;
+  const mostrar = async i => {
+    const [t, path] = tabs[i];
+    const { data, error } = await sb.storage.from(BUCKET).createSignedUrl(path, 600);
+    if (error) return toast('Não foi possível abrir o arquivo: ' + error.message, true);
+    $('gBaixar').onclick = () => window.open(data.signedUrl, '_blank');
+    if (t==='PDF') { $('gXml').classList.add('hide'); $('gPdf').classList.remove('hide'); $('gPdf').src = data.signedUrl; }
+    else { $('gPdf').classList.add('hide'); $('gXml').classList.remove('hide'); $('gXml').textContent = 'Carregando…'; $('gXml').textContent = await (await fetch(data.signedUrl)).text(); }
+  };
+  $('gTabs').querySelectorAll('[data-i]').forEach(b => b.onclick = () => mostrar(+b.dataset.i));
+  if (tabs.length) mostrar(0);
+  $('gHist').innerHTML = '<li>Carregando…</li>';
+  $('gaveta').classList.remove('hide');
+  const { data } = await sb.from('nf_historico').select('*').eq('nota_id', n.id).order('quando', {ascending:false});
+  $('gHist').innerHTML = (data||[]).map(h => {
+    const o = h.acao==='status' ? `${esc(h.de_status)} → <b>${esc(h.para_status)}</b>` : h.acao==='criada' ? `criada (${esc(h.detalhes?.origem||'')})` : 'editada';
+    return `<li>${dataHoraBR(h.quando)} · ${esc(h.quem||'')} · ${o}</li>`;
+  }).join('') || '<li>Sem registros.</li>';
 }
-$('fiAdd').onclick = async () => {
-  const cnpj = $('fiCnpj').value.replace(/\D/g,'').padStart(14,'0'), cod = $('fiCod').value.trim();
-  if (cnpj.length!==14 || !cod) return toast('Informe CNPJ e código', true);
-  const { error } = await sb.from('nf_filiais').upsert({ cnpj, codigo_tsa: cod, nome: $('fiNome').value.trim() || null });
-  if (error) return toast(erroMsg(error), true);
-  ['fiCnpj','fiCod','fiNome'].forEach(i=>$(i).value='');
-  await carregarApoio(); desenharFiliais();
-};
-
-// --- opções
-function desenharOpcoes(){
-  const nomes = { tipo_nota:'Tipo de nota', centro_custo:'Centro de custo', departamento:'Departamento', pedido:'Possui pedido de compra' };
-  $('opcoes').innerHTML = Object.entries(nomes).map(([t,n]) => `
-    <div style="margin-bottom:14px"><div style="font-weight:600;margin-bottom:6px">${n}</div>
-      <div class="chips">${(opcoes[t]||[]).map(v=>`<span class="chip">${esc(v)}<button data-t="${t}" data-v="${esc(v)}" title="Remover">×</button></span>`).join('')}
-        <span style="display:flex;gap:4px"><input placeholder="nova opção" data-nova="${t}" style="width:150px;padding:3px 8px"><button class="btn sm" data-add="${t}">+</button></span></div></div>`).join('');
-  $('opcoes').querySelectorAll('[data-v]').forEach(b => b.onclick = async () => {
-    const { error } = await sb.from('nf_opcoes').delete().eq('tipo', b.dataset.t).eq('valor', b.dataset.v);
-    if (error) return toast(erroMsg(error), true);
-    await carregarApoio(); desenharOpcoes();
-  });
-  $('opcoes').querySelectorAll('[data-add]').forEach(b => b.onclick = async () => {
-    const inp = $('opcoes').querySelector(`[data-nova="${b.dataset.add}"]`), v = inp.value.trim().toUpperCase();
-    if (!v) return;
-    const { error } = await sb.from('nf_opcoes').insert({ tipo: b.dataset.add, valor: v });
-    if (error) return toast(erroMsg(error), true);
-    await carregarApoio(); desenharOpcoes();
-  });
-}
-
-// --- fornecedores
-$('fornImportar').onclick = async () => {
-  const f = $('fornArq').files[0];
-  if (!f) return toast('Escolha o arquivo', true);
-  const msg = $('fornMsg'); msg.textContent = 'Lendo arquivo…';
-  try {
-    const wb = XLSX.read(await f.arrayBuffer(), { type:'array' });
-    const nomeAba = wb.SheetNames.find(n => /fornecedor/i.test(n)) || wb.SheetNames[0];
-    const linhas = XLSX.utils.sheet_to_json(wb.Sheets[nomeAba], { header:1, raw:true, defval:null });
-    // acha a linha de cabeçalho com COD / RAZÃO / CNPJ
-    const norm = s => String(s??'').normalize('NFD').replace(/[̀-ͯ]/g,'').toUpperCase();
-    let h = -1, cCod, cRaz, cCnpj;
-    for (let i=0; i<Math.min(20, linhas.length); i++) {
-      const r = linhas[i].map(norm);
-      const iC = r.findIndex(x=>/^COD/.test(x)), iR = r.findIndex(x=>/RAZAO/.test(x)), iN = r.findIndex(x=>/CNPJ/.test(x));
-      if (iR>=0 && iN>=0) { h=i; cCod=iC; cRaz=iR; cCnpj=iN; break; }
-    }
-    if (h<0) throw new Error('Não achei as colunas RAZÃO SOCIAL e CNPJ na aba "' + nomeAba + '"');
-    const mapa = new Map();
-    for (const r of linhas.slice(h+1)) {
-      const cnpj = String(r[cCnpj]??'').replace(/\.0+$/,'').replace(/\D/g,'').replace(/^0+/,'');
-      if (!cnpj) continue;
-      const cod = cCod>=0 && r[cCod]!=null && !isNaN(parseInt(r[cCod])) ? parseInt(r[cCod]) : null;
-      mapa.set(cnpj, { cnpj, cod, razao_social: r[cRaz] ? String(r[cRaz]).trim() : null });
-    }
-    const regs = [...mapa.values()];
-    for (let i=0; i<regs.length; i+=1000) {
-      msg.textContent = `Gravando ${Math.min(i+1000, regs.length).toLocaleString('pt-BR')} de ${regs.length.toLocaleString('pt-BR')}…`;
-      const { error } = await sb.from('nf_fornecedores').upsert(regs.slice(i, i+1000), { onConflict:'cnpj' });
-      if (error) throw error;
-    }
-    const { data: comp } = await sb.rpc('nf_preencher_fornecedores');
-    msg.textContent = `✓ ${regs.length.toLocaleString('pt-BR')} fornecedores importados` + (comp ? ` · ${comp} nota(s) completadas` : '') + '.';
-    carregarCadastros();
-  } catch(e){ msg.textContent = ''; toast(erroMsg(e), true); }
-};
 
 /* =====================================================================
-   CONFERÊNCIAS (Qive x painel, painel x Rodopar)
+   CONFERÊNCIAS
    ===================================================================== */
 let confAba = 'qive', confDados = [], confIniciado = false;
 const CONF = {
-  qive: 'Documentos emitidos contra a TSA que estão no Qive e ainda não estão no painel (os cancelados ficam de fora). Marque e clique em "Criar selecionadas no painel" para lançar com os dados do Qive — elas entram em VALIDAÇÃO para completar centro de custo, departamento e pedido.',
-  rodopar: 'Notas aprovadas no painel (OK ou FINALIZADO) que ainda não aparecem no relatório do Rodopar. A ligação é pelo número da nota + código do fornecedor, então notas "sem cadastro" nunca vão bater até o fornecedor ser cadastrado na base.',
-  cancel: 'Notas que o Qive mostra como canceladas, mas que no painel não estão como CANCELADA.',
+  qive: 'Documentos emitidos contra a TSA que estão no Qive e ainda não estão no painel (cancelados ficam de fora). Marque e clique em "Criar selecionadas" — elas entram em VALIDAÇÃO.',
+  rodopar: 'Notas com status OK que ainda não aparecem no relatório do Rodopar (número da nota + código do fornecedor). Notas "sem cadastro" só batem depois que o fornecedor estiver na base.',
+  cancel: 'Notas que o Qive mostra como canceladas, mas que no painel não estão como CANCELADA/CANCELAR.',
 };
 document.querySelectorAll('#confBotoes [data-c]').forEach(b => b.onclick = () => irConf(b.dataset.c));
 ['cDe','cAte','cTipo'].forEach(id => $(id).onchange = carregarConf);
@@ -1150,88 +1059,67 @@ function irConf(c){
   $('cCriar').classList.toggle('hide', c!=='qive' || !pode.lancar());
   carregarConf();
 }
-
 async function carregarConf(){
   const b = $('cBusca').value.trim().replace(/[,()%*]/g,' ').trim(), dig = b.replace(/\D/g,'').replace(/^0+/,'');
-  const busca = (campoNome) => { const p = [`${campoNome}.ilike.%${b}%`]; if (dig) p.push(`numero.ilike.%${dig}%`, `cnpj_emitente.ilike.%${dig}%`); return p.join(','); };
+  const busca = campo => { const p = [`${campo}.ilike.%${b}%`]; if (dig) p.push(`numero.ilike.%${dig}%`, `cnpj_emitente.ilike.%${dig}%`); return p.join(','); };
   let q;
-  if (confAba==='qive') {
-    q = sb.from('nf_qive_pendentes').select('*');
-    if ($('cTipo').value) q = q.eq('tipo', $('cTipo').value);
-    if (b) q = q.or(busca('razao_social'));
-  } else {
+  if (confAba==='qive') { q = sb.from('nf_qive_pendentes').select('*'); if ($('cTipo').value) q = q.eq('tipo', $('cTipo').value); if (b) q = q.or(busca('razao_social')); }
+  else {
     q = sb.from('nf_notas_v').select('*');
-    q = confAba==='rodopar'
-      ? q.in('status', ['OK','FINALIZADO']).eq('rodopar_lancado', false)
-      : q.not('qive_cancelada_em', 'is', null).neq('status', 'CANCELADA');
+    q = confAba==='rodopar' ? q.eq('status','OK').eq('rodopar_lancado', false) : q.not('qive_cancelada_em','is',null).not('status','in','("CANCELADA","CANCELAR")');
     if (b) q = q.or(busca('razao_social_emitente'));
   }
   if ($('cDe').value) q = q.gte('data_emissao', $('cDe').value);
   if ($('cAte').value) q = q.lte('data_emissao', $('cAte').value);
-  const { data, error } = await q.order('data_emissao', {ascending:false, nullsFirst:false}).limit(LIMITE_LISTA);
+  const { data, error } = await q.order('data_emissao', {ascending:false, nullsFirst:false}).limit(1000);
   if (error) return toast(erroMsg(error), true);
   confDados = data; desenharConf();
 }
-
 function desenharConf(){
   const qive = confAba==='qive';
   const tsaDe = c => filiais.find(f => f.cnpj===c)?.codigo_tsa || '';
   $('cHead').innerHTML = qive
-    ? '<tr><th><input type="checkbox" id="cTodos" style="width:auto"></th><th>Tipo</th><th>NF</th><th>Fornecedor</th><th>TSA</th><th>Emissão</th><th class="num">Valor</th><th>Etiquetas do Qive</th></tr>'
-    : `<tr><th>Status</th><th>NF</th><th>Fornecedor</th><th>Emissão</th><th>Vencimento</th><th class="num">Valor</th><th>Departamento</th><th>${confAba==='rodopar'?'Aprovada em':'Cancelada no Qive em'}</th></tr>`;
-  $('cVazio').classList.toggle('hide', confDados.length>0);
-  $('cBody').innerHTML = confDados.map((r,i) => qive
-    ? `<tr data-i="${i}"><td><input type="checkbox" data-sel="${i}" style="width:auto"></td><td>${esc(r.tipo)}</td><td>${esc(r.numero)}</td>
-        <td class="txt">${esc(r.razao_social||'')}<br><span style="color:var(--muted);font-size:12px">${fmtCnpj(r.cnpj_emitente)}</span></td>
-        <td>${esc(tsaDe(r.cnpj_tomador))}</td><td>${dataBR(r.data_emissao)}</td><td class="num">${brl(r.valor)}</td>
-        <td>${esc([r.etiqueta1, r.etiqueta2].filter(Boolean).join(' · '))}</td></tr>`
-    : `<tr data-i="${i}"><td><span class="${stClass(r.status)}">${esc(r.status)}</span></td><td>${esc(r.numero)}</td>
-        <td class="txt">${esc(r.razao_social_emitente || fmtCnpj(r.cnpj_emitente))}${r.fornecedor_cod==null?' <span class="orig">sem cadastro</span>':''}</td>
-        <td>${dataBR(r.data_emissao)}</td><td>${dataBR(r.data_vencimento)}</td><td class="num">${brl(r.valor)}</td><td>${esc(r.departamento)}</td>
-        <td>${confAba==='rodopar' ? dataBR(r.aprovado_em) : dataBR(r.qive_cancelada_em)}</td></tr>`).join('');
+    ? '<tr><th><input type="checkbox" id="cTodos" style="width:auto"></th><th>Tipo</th><th>NF</th><th>Fornecedor</th><th>CNPJ</th><th>TSA</th><th>Emissão</th><th>Valor</th><th>Etiquetas do Qive</th></tr>'
+    : `<tr><th>Status</th><th>NF</th><th>Fornecedor</th><th>COD.</th><th>Emissão</th><th>Valor</th><th>Departamento</th><th>${confAba==='rodopar'?'OK em':'Cancelada no Qive em'}</th></tr>`;
+  $('cBody').innerHTML = confDados.length ? confDados.map((r,i) => qive
+    ? `<tr class="cl" data-i="${i}"><td><input type="checkbox" data-sel="${i}" style="width:auto"></td><td>${esc(r.tipo)}</td><td>${esc(r.numero)}</td><td class="txt">${esc(r.razao_social||'')}</td><td>${esc(r.cnpj_emitente)}</td><td>${esc(tsaDe(r.cnpj_tomador))}</td><td>${dataBR(r.data_emissao)}</td><td>${brl(r.valor)}</td><td>${esc([r.etiqueta1,r.etiqueta2].filter(Boolean).join(' · '))}</td></tr>`
+    : `<tr class="cl" data-i="${i}"><td>${chipStatus(r.status,'ro')}</td><td>${esc(r.numero)}</td><td class="txt">${esc(r.razao_social_emitente||fmtCnpj(r.cnpj_emitente))}</td><td>${r.fornecedor_cod ?? '<span class="cod-falta">sem cadastro</span>'}</td><td>${dataBR(r.data_emissao)}</td><td>${brl(r.valor)}</td><td>${esc(r.departamento)}</td><td>${confAba==='rodopar'?dataBR(r.aprovado_em):dataBR(r.qive_cancelada_em)}</td></tr>`).join('')
+    : `<tr><td colspan="9" style="padding:30px;text-align:center;color:var(--muted)">Nada pendente aqui.</td></tr>`;
   if (qive) {
     $('cTodos').onchange = e => $('cBody').querySelectorAll('[data-sel]').forEach(c => c.checked = e.target.checked);
-    $('cBody').querySelectorAll('tr').forEach(tr => tr.onclick = e => { if (e.target.tagName!=='INPUT') { const c = tr.querySelector('[data-sel]'); c.checked = !c.checked; } });
-  } else {
-    $('cBody').querySelectorAll('tr').forEach(tr => tr.onclick = () => abrirNota(confDados[+tr.dataset.i]));
-  }
-  $('cContagem').textContent = `${confDados.length} item(ns)` + (confDados.length>=LIMITE_LISTA ? ` — mostrando os ${LIMITE_LISTA} primeiros, use os filtros` : '');
+    $('cBody').querySelectorAll('tr.cl').forEach(tr => tr.onclick = e => { if (e.target.tagName!=='INPUT') { const c = tr.querySelector('[data-sel]'); c.checked = !c.checked; } });
+  } else $('cBody').querySelectorAll('tr.cl').forEach(tr => tr.onclick = () => { const r = confDados[+tr.dataset.i]; irPara('notas'); $('busca').value = r.numero; aplicar(); });
+  $('cContagem').textContent = `${confDados.length} item(ns)` + (confDados.length>=1000 ? ' — mostrando os 1000 primeiros' : '');
   $('cSoma').textContent = 'Total: ' + brl(confDados.reduce((s,r) => s+Number(r.valor||0), 0));
 }
-
 async function criarDoQive(){
   const sel = [...$('cBody').querySelectorAll('[data-sel]:checked')].map(c => confDados[+c.dataset.sel]);
   if (!sel.length) return toast('Marque as notas que quer criar', true);
-  if (!confirm(`Criar ${sel.length} nota(s) no painel com os dados do Qive? Elas entram em VALIDAÇÃO.`)) return;
+  if (!confirm(`Criar ${sel.length} nota(s) com os dados do Qive? Elas entram em VALIDAÇÃO.`)) return;
   const deps = deptosPermitidos();
-  const linhas = sel.map(r => ({
-    numero: r.numero, tipo: r.tipo, cnpj_emitente: r.cnpj_emitente, razao_social_emitente: r.razao_social,
-    cnpj_tomador: r.cnpj_tomador, data_emissao: r.data_emissao, valor: r.valor, chave_acesso: r.chave_acesso,
-    departamento: deps.includes(r.etiqueta2) ? r.etiqueta2 : null, status: 'VALIDAÇÃO', origem: 'IMPORTACAO',
-    observacao: 'Criada a partir do Qive' + (r.etiqueta1 || r.etiqueta2 ? ` (etiquetas: ${[r.etiqueta1, r.etiqueta2].filter(Boolean).join(' / ')})` : ''),
-  }));
+  const linhas = sel.map(r => ({ numero:r.numero, tipo:r.tipo, cnpj_emitente:r.cnpj_emitente, razao_social_emitente:r.razao_social, cnpj_tomador:r.cnpj_tomador,
+    data_emissao:r.data_emissao, valor:r.valor, chave_acesso:r.chave_acesso, departamento: deps.includes(r.etiqueta2) ? r.etiqueta2 : null,
+    status:'VALIDAÇÃO', origem:'IMPORTACAO', observacao: r.etiqueta1 || r.etiqueta2 ? `Qive: ${[r.etiqueta1, r.etiqueta2].filter(Boolean).join(' / ')}` : null }));
   $('cCriar').disabled = true;
   try {
     for (let i=0; i<linhas.length; i+=500) {
-      const { error } = await sb.from('nf_notas').upsert(linhas.slice(i, i+500), { onConflict:'numero,cnpj_emitente', ignoreDuplicates:true, defaultToNull:false });
+      const { error } = await sb.from('nf_notas').upsert(linhas.slice(i,i+500), { onConflict:'numero,cnpj_emitente', ignoreDuplicates:true, defaultToNull:false });
       if (error) throw error;
     }
     toast(`${linhas.length} nota(s) criadas em VALIDAÇÃO.`);
   } catch(e) { toast(erroMsg(e), true); }
   $('cCriar').disabled = false;
-  carregarConf(); carregarKpis();
+  carregarConf(); contarConferencias(); carregarNotas();
 }
-
 async function contarConferencias(){
   const [a, b, c] = await Promise.all([
     sb.from('nf_qive_pendentes').select('id', {count:'exact', head:true}),
-    sb.from('nf_notas_v').select('id', {count:'exact', head:true}).in('status', ['OK','FINALIZADO']).eq('rodopar_lancado', false),
-    sb.from('nf_notas_v').select('id', {count:'exact', head:true}).not('qive_cancelada_em', 'is', null).neq('status', 'CANCELADA'),
+    sb.from('nf_notas_v').select('id', {count:'exact', head:true}).eq('status','OK').eq('rodopar_lancado', false),
+    sb.from('nf_notas_v').select('id', {count:'exact', head:true}).not('qive_cancelada_em','is',null).not('status','in','("CANCELADA","CANCELAR")'),
   ]);
   $('cQive').textContent = a.count ?? ''; $('cRod').textContent = b.count ?? ''; $('cCan').textContent = c.count ?? '';
   $('bQive').textContent = a.count ?? 0;
 }
-
 async function atualizacaoDados(){
   const [q, r] = await Promise.all([
     sb.from('nf_qive').select('importado_em').order('importado_em', {ascending:false}).limit(1),
@@ -1240,16 +1128,11 @@ async function atualizacaoDados(){
   const f = x => x.data?.[0] ? dataHoraBR(x.data[0].importado_em) : 'nunca';
   $('confAtual').textContent = `Qive atualizado em ${f(q)} · Rodopar em ${f(r)}`;
 }
-
 function exportarConf(){
   if (!confDados.length) return toast('Nada para exportar', true);
   const linhas = confDados.map(r => confAba==='qive'
-    ? { 'Tipo': r.tipo, 'NF': r.numero, 'CNPJ Emitente': r.cnpj_emitente, 'Fornecedor': r.razao_social, 'CNPJ Tomador': r.cnpj_tomador,
-        'Emissão': r.data_emissao ? new Date(r.data_emissao+'T12:00') : null, 'Valor': r.valor != null ? Number(r.valor) : null,
-        'Etiqueta 1': r.etiqueta1, 'Etiqueta 2': r.etiqueta2, 'Chave': r.chave_acesso }
-    : { 'Status': r.status, 'NF': r.numero, 'CNPJ': r.cnpj_emitente, 'COD.': r.fornecedor_cod, 'Fornecedor': r.razao_social_emitente,
-        'Emissão': r.data_emissao ? new Date(r.data_emissao+'T12:00') : null, 'Vencimento': r.data_vencimento ? new Date(r.data_vencimento+'T12:00') : null,
-        'Valor': r.valor != null ? Number(r.valor) : null, 'Departamento': r.departamento, 'Centro de custo': r.centro_custo });
+    ? { 'Tipo': r.tipo, 'NF': r.numero, 'CNPJ Emitente': r.cnpj_emitente, 'Fornecedor': r.razao_social, 'Emissão': r.data_emissao ? new Date(r.data_emissao+'T12:00') : null, 'Valor': r.valor!=null ? Number(r.valor) : null, 'Etiqueta 1': r.etiqueta1, 'Etiqueta 2': r.etiqueta2, 'Chave': r.chave_acesso }
+    : { 'Status': r.status, 'NF': r.numero, 'CNPJ': r.cnpj_emitente, 'COD.': r.fornecedor_cod, 'Fornecedor': r.razao_social_emitente, 'Emissão': r.data_emissao ? new Date(r.data_emissao+'T12:00') : null, 'Valor': r.valor!=null ? Number(r.valor) : null, 'Departamento': r.departamento });
   const ws = XLSX.utils.json_to_sheet(linhas, { cellDates:true, dateNF:'dd/mm/yyyy' });
   const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Conferência');
   XLSX.writeFile(wb, `Conferencia_${confAba}_${new Date().toISOString().slice(0,10)}.xlsx`);
@@ -1257,7 +1140,7 @@ function exportarConf(){
 
 // ---------- importação
 let impAchados = [];
-const IMP_ORDEM = ['fornecedores', 'notas', 'qive_nfe', 'qive_nfs', 'rodopar'];
+const IMP_ORDEM = ['fornecedores','notas','qive_nfe','qive_nfs','rodopar'];
 const IMP_DEST = {
   fornecedores: { tabela:'nf_fornecedores', conflito:'cnpj', lote:1000 },
   notas:        { tabela:'nf_notas', conflito:'numero,cnpj_emitente', lote:500, soNovas:true },
@@ -1266,27 +1149,23 @@ const IMP_DEST = {
   rodopar:      { tabela:'nf_rodopar', conflito:'documento,fornecedor_cod', lote:1000, carimbo:true },
 };
 $('impLer').onclick = async () => {
-  const f = $('impArq').files[0];
-  if (!f) return toast('Escolha o arquivo', true);
+  const f = $('impArq').files[0]; if (!f) return toast('Escolha o arquivo', true);
   $('impLog').textContent = 'Lendo arquivo…'; $('impAchados').innerHTML = '';
   try {
-    const wb = XLSX.read(await f.arrayBuffer(), { type:'array' });
-    impAchados = Leitor.ler(wb).sort((a,b) => IMP_ORDEM.indexOf(a.tipo) - IMP_ORDEM.indexOf(b.tipo));
-    if (!impAchados.length) { $('impLog').textContent = 'Nenhuma aba reconhecida. O arquivo precisa ter os cabeçalhos da planilha geral, do Qive ou do Rodopar.'; return; }
+    impAchados = Leitor.ler(XLSX.read(await f.arrayBuffer(), { type:'array' })).sort((a,b) => IMP_ORDEM.indexOf(a.tipo) - IMP_ORDEM.indexOf(b.tipo));
+    if (!impAchados.length) { $('impLog').textContent = 'Nenhuma aba reconhecida.'; return; }
     $('impLog').textContent = '';
-    $('impAchados').innerHTML = `<div class="tabela-wrap"><table><thead><tr><th></th><th>Aba</th><th>Reconhecida como</th><th class="num">Registros</th></tr></thead><tbody>
-      ${impAchados.map((a,i) => `<tr><td><input type="checkbox" data-imp="${i}" checked style="width:auto"></td><td>${esc(a.aba)}</td><td>${esc(a.nome)}${a.tipo==='notas'?' <span class="orig">só entram as que ainda não estão no painel</span>':''}</td><td class="num">${a.registros.length.toLocaleString('pt-BR')}</td></tr>`).join('')}
+    $('impAchados').innerHTML = `<div class="tab-simples"><table><thead><tr><th></th><th>Aba</th><th>Reconhecida como</th><th>Registros</th></tr></thead><tbody>
+      ${impAchados.map((a,i) => `<tr><td><input type="checkbox" data-imp="${i}" checked style="width:auto"></td><td>${esc(a.aba)}</td><td>${esc(a.nome)}</td><td>${a.registros.length.toLocaleString('pt-BR')}</td></tr>`).join('')}
       </tbody></table></div><div style="margin-top:10px"><button class="btn pri" id="impGo">Importar selecionadas</button></div>`;
     $('impGo').onclick = importarSelecionadas;
   } catch(e) { $('impLog').textContent = ''; toast(erroMsg(e), true); }
 };
-
 async function importarSelecionadas(){
   const sel = [...$('impAchados').querySelectorAll('[data-imp]:checked')].map(c => impAchados[+c.dataset.imp]);
   if (!sel.length) return;
   $('impGo').disabled = true;
-  const log = $('impLog'); const linhasLog = [];
-  const escreve = t => { log.innerHTML = linhasLog.concat(t).map(esc).join('<br>'); };
+  const log = []; const escreve = t => $('impLog').innerHTML = log.concat(t ? [t] : []).map(esc).join('<br>');
   const agora = new Date().toISOString();
   try {
     for (const a of sel) {
@@ -1297,18 +1176,82 @@ async function importarSelecionadas(){
         const { error } = await sb.from(d.tabela).upsert(regs.slice(i, i+d.lote), { onConflict: d.conflito, ignoreDuplicates: !!d.soNovas, defaultToNull: false });
         if (error) throw new Error(`${a.nome}: ${error.message}`);
       }
-      linhasLog.push(`✓ ${a.nome}: ${regs.length.toLocaleString('pt-BR')} registro(s) processados`);
-      escreve('');
+      log.push(`✓ ${a.nome}: ${regs.length.toLocaleString('pt-BR')} registro(s)`); escreve();
     }
     const { data: n } = await sb.rpc('nf_preencher_fornecedores');
-    if (n) linhasLog.push(`✓ ${n.toLocaleString('pt-BR')} nota(s) completadas com o código do fornecedor`);
-    escreve('');
-    toast('Importação concluída.');
-  } catch(e) {
-    linhasLog.push('✕ ' + erroMsg(e)); escreve(''); toast(erroMsg(e), true);
-  }
+    if (n) log.push(`✓ ${n.toLocaleString('pt-BR')} nota(s) completadas com o código do fornecedor`);
+    escreve(); toast('Importação concluída.');
+  } catch(e) { log.push('✕ ' + erroMsg(e)); escreve(); toast(erroMsg(e), true); }
   $('impGo').disabled = false;
-  carregarKpis(); atualizacaoDados();
+  contarConferencias(); atualizacaoDados(); carregarNotas();
+}
+
+/* =====================================================================
+   CADASTROS
+   ===================================================================== */
+async function carregarCadastros(){
+  $('secUsuarios').classList.toggle('hide', !pode.usuarios());
+  if (pode.usuarios()) carregarUsuarios();
+  await carregarApoio();
+  desenharFiliais(); desenharOpcoes();
+  const { count } = await sb.from('nf_fornecedores').select('cnpj', { count:'exact', head:true });
+  $('fornTotal').textContent = `${(count||0).toLocaleString('pt-BR')} fornecedores cadastrados.`;
+}
+async function carregarUsuarios(){
+  const { data } = await sb.from('nf_usuarios').select('*').order('nome');
+  $('tUsuarios').innerHTML = (data||[]).map(u => `<tr><td>${esc(u.nome)}</td><td>${esc(u.email)}</td><td>${PERFIS[u.perfil]}</td><td>${esc(u.setor)}</td>
+    <td class="txt">${u.departamentos ? esc(u.departamentos.join(', ')) : '<span class="sem">todos</span>'}</td><td>${u.ativo?'Sim':'<b style="color:var(--bad)">Não</b>'}</td>
+    <td><button class="btn sm" data-e="${esc(u.email)}">Editar</button></td></tr>`).join('');
+  $('tUsuarios').querySelectorAll('button').forEach(b => b.onclick = () => formUsuario(data.find(u => u.email===b.dataset.e)));
+}
+function formUsuario(u){
+  $('formUsuario').classList.remove('hide');
+  $('uEmail').value = u?.email||''; $('uEmail').disabled = !!u; $('uNomeF').value = u?.nome||''; $('uPerfilF').value = u?.perfil||'lancador';
+  $('uSetor').value = u?.setor||''; $('uSenha').value = ''; $('uAtivo').checked = u ? u.ativo : true;
+  $('uDeps').innerHTML = opcoes.departamento.map(d => `<label><input type="checkbox" value="${esc(d)}" ${u?.departamentos?.includes(d)?'checked':''}> ${esc(d)}</label>`).join('');
+}
+$('btnNovoUsuario').onclick = () => formUsuario(null);
+$('uCancelar').onclick = () => $('formUsuario').classList.add('hide');
+$('uSalvar').onclick = async () => {
+  try {
+    const deps = [...$('uDeps').querySelectorAll('input:checked')].map(i => i.value);
+    const r = await chamarFuncao('nf-usuarios', { acao:'salvar', email:$('uEmail').value, nome:$('uNomeF').value.trim(), perfil:$('uPerfilF').value,
+      setor:$('uSetor').value.trim(), departamentos: deps.length ? deps : null, ativo:$('uAtivo').checked, senha: $('uSenha').value || undefined });
+    toast(r.loginCriado ? 'Usuário criado. Passe o e-mail e a senha inicial para a pessoa.' : 'Usuário salvo.');
+    $('formUsuario').classList.add('hide'); carregarUsuarios();
+  } catch(e) { toast(erroMsg(e), true); }
+};
+function desenharFiliais(){
+  $('tFiliais').innerHTML = filiais.map(f => `<tr><td>${fmtCnpj(f.cnpj)}</td><td>${esc(f.codigo_tsa)}</td><td>${esc(f.nome)}</td><td><button class="btn sm bad" data-c="${f.cnpj}">Remover</button></td></tr>`).join('');
+  $('tFiliais').querySelectorAll('button').forEach(b => b.onclick = async () => {
+    if (!confirm('Remover esta filial?')) return;
+    const { error } = await sb.from('nf_filiais').delete().eq('cnpj', b.dataset.c);
+    if (error) return toast(erroMsg(error), true);
+    await carregarApoio(); desenharFiliais();
+  });
+}
+$('fiAdd').onclick = async () => {
+  const cnpj = $('fiCnpj').value.replace(/\D/g,'').padStart(14,'0'), cod = $('fiCod').value.trim();
+  if (cnpj.length!==14 || !cod) return toast('Informe CNPJ e código', true);
+  const { error } = await sb.from('nf_filiais').upsert({ cnpj, codigo_tsa: cod, nome: $('fiNome').value.trim() || null });
+  if (error) return toast(erroMsg(error), true);
+  ['fiCnpj','fiCod','fiNome'].forEach(i => $(i).value='');
+  await carregarApoio(); desenharFiliais();
+};
+function desenharOpcoes(){
+  const nomes = { tipo_nota:'Tipo de Nota', centro_custo:'Centro de Custo', departamento:'Departamento', pedido:'Possui Pedido de Compra' };
+  $('opcoes').innerHTML = Object.entries(nomes).map(([t,n]) => `<div style="margin-bottom:14px"><div style="font-weight:600;margin-bottom:6px">${n}</div>
+    <div class="chips">${(opcoes[t]||[]).map(v => `<span class="chip">${esc(v)}<button data-t="${t}" data-v="${esc(v)}" title="Remover">×</button></span>`).join('')}
+    <span style="display:flex;gap:4px"><input placeholder="nova opção" data-nova="${t}" style="width:150px;padding:3px 8px"><button class="btn sm" data-add="${t}">+</button></span></div></div>`).join('');
+  $('opcoes').querySelectorAll('[data-v]').forEach(b => b.onclick = async () => {
+    const { error } = await sb.from('nf_opcoes').delete().eq('tipo', b.dataset.t).eq('valor', b.dataset.v);
+    if (error) return toast(erroMsg(error), true); await carregarApoio(); desenharOpcoes();
+  });
+  $('opcoes').querySelectorAll('[data-add]').forEach(b => b.onclick = async () => {
+    const v = $('opcoes').querySelector(`[data-nova="${b.dataset.add}"]`).value.trim().toUpperCase(); if (!v) return;
+    const { error } = await sb.from('nf_opcoes').insert({ tipo: b.dataset.add, valor: v });
+    if (error) return toast(erroMsg(error), true); await carregarApoio(); desenharOpcoes();
+  });
 }
 
 /* início */
