@@ -210,6 +210,7 @@
       <input class="busca" id="busca" placeholder="Buscar NF, fornecedor, CNPJ, observação…">
       <button class="btn" id="btnLimpar">Limpar filtros</button>
       <span style="flex:1"></span>
+      <button class="btn" id="btnManif">🔑 Chaves para manifestação <b id="bManif"></b></button>
       <button class="btn" id="btnNova" data-perm="lancar">+ Nova linha</button>
       <button class="btn" id="btnExport">Exportar Excel</button>
     </div>
@@ -335,6 +336,26 @@
     <label>CNPJ do fornecedor<input id="mCnpj" inputmode="numeric"></label>
     <p class="sub">As demais colunas você preenche direto na grade.</p>
     <div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" id="mCancelar">Cancelar</button><button class="btn pri" id="mCriar">Criar linha</button></div>
+  </div>
+</div>
+
+<!-- manifestação -->
+<div class="modal hide" id="mManif">
+  <div class="caixa" style="width:min(760px,94vw)">
+    <h2>Chaves para manifestação</h2>
+    <p class="sub">Chaves de acesso das notas lançadas no Rodopar que ainda não tiveram a manifestação feita. Copie, cole no site da manifestação e, depois de manifestar, clique em <b>Marcar como manifestadas</b> — a coluna RODOPAR dessas notas passa para <b>FINALIZADO</b>.</p>
+    <div class="linha">
+      <label>Lançadas no Rodopar de<input type="date" id="maDe"></label>
+      <label>até<input type="date" id="maAte"></label>
+      <label>Copiar em blocos de<select id="maBloco"><option value="0">todas de uma vez</option><option>50</option><option>100</option><option>200</option></select></label>
+      <span id="maResumo" style="color:var(--muted);align-self:center"></span>
+    </div>
+    <textarea id="maChaves" readonly rows="12" style="width:100%;font-family:ui-monospace,Consolas,monospace;font-size:12px;resize:vertical"></textarea>
+    <div id="maBlocos" class="linha" style="margin-top:8px"></div>
+    <div style="display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap;margin-top:6px">
+      <div style="display:flex;gap:8px"><button class="btn pri" id="maCopiar">Copiar todas</button><button class="btn" id="maBaixar">Baixar .txt</button></div>
+      <div style="display:flex;gap:8px"><button class="btn" id="maFechar">Fechar</button><button class="btn pri" id="maMarcar" data-perm="lancar">Marcar como manifestadas (FINALIZADO)</button></div>
+    </div>
   </div>
 </div>
 
@@ -646,7 +667,7 @@ function chipStatus(s, cls=''){ if (!s) return `<span class="st vazio ${cls}">es
 function codigosTsa(){ return [...new Set([...filiais.map(f=>f.codigo_tsa), ...notas.map(n=>n.codigo_tsa).filter(Boolean)])].sort((a,b)=>a.localeCompare(b,'pt',{numeric:true})); }
 function deptosPermitidos(){ return eu.departamentos && !['admin','financeiro','leitura'].includes(eu.perfil) ? eu.departamentos : opcoes.departamento; }
 // lançada no Rodopar: mostra a chave de acesso do relatório (NFS-e e documentos sem chave: FINALIZADO)
-function rodopar(n){ if (n.rodopar_lancado) return n.rodopar_chave || 'FINALIZADO'; if (n.status==='CANCELADA' || n.status==='CANCELAR') return 'CANCELADA'; return '#N/A'; }
+function rodopar(n){ if (n.rodopar_lancado) return n.rodopar_chave && !n.manifestada_em ? n.rodopar_chave : 'FINALIZADO'; if (n.status==='CANCELADA' || n.status==='CANCELAR') return 'CANCELADA'; return '#N/A'; }
 function valorDe(n, k){ return k==='rodopar' ? rodopar(n) : n[k]; }
 
 /* =====================================================================
@@ -793,9 +814,11 @@ function linhaHTML(n){
     if (k==='status') return `<td data-k="status">${chipStatus(n.status, pode.status() ? '' : 'ro')}</td>`;
     if (k==='rodopar') {
       const r = rodopar(n);
-      const confere = n.rodopar_chave && n.chave_acesso ? (n.rodopar_chave === n.chave_acesso ? ' ✓' : ' ≠') : '';
-      const dica = n.rodopar_lancado ? 'Lançada no Rodopar em ' + dataBR(n.rodopar_lancado_em) + ' por ' + (n.rodopar_usuario||'') + (n.rodopar_chave ? ' · clique para copiar a chave' : '') : '';
-      return `<td class="${r==='#N/A'?'na':''} ${n.rodopar_chave?'rchave':''}" data-k="rodopar" title="${esc(dica)}">${esc(r)}${confere ? `<b class="${confere.trim()==='✓'?'okc':'difc'}">${confere}</b>` : ''}</td>`;
+      const pend = n.rodopar_chave && !n.manifestada_em;
+      const confere = pend && n.chave_acesso ? (n.rodopar_chave === n.chave_acesso ? ' ✓' : ' ≠') : '';
+      const dica = n.rodopar_lancado ? 'Lançada no Rodopar em ' + dataBR(n.rodopar_lancado_em) + ' por ' + (n.rodopar_usuario||'')
+        + (n.manifestada_em ? ' · manifestação feita em ' + dataBR(n.manifestada_em) : (pend ? ' · aguardando manifestação — clique para copiar a chave' : '')) : '';
+      return `<td class="${r==='#N/A'?'na':''} ${pend?'rchave':''}" data-k="rodopar" title="${esc(dica)}">${esc(r)}${confere ? `<b class="${confere.trim()==='✓'?'okc':'difc'}">${confere}</b>` : ''}</td>`;
     }
     if (k==='fornecedor_cod') return `<td>${n.fornecedor_cod ?? '<span class="cod-falta" title="CNPJ fora da Base de Fornecedores">sem cadastro</span>'}</td>`;
     const v = n[k];
@@ -847,7 +870,7 @@ $('corpo').addEventListener('click', e => {
   const tr = td.closest('tr'); const n = notas.find(x => x.id == tr.dataset.id); if (!n) return;
   if (td.classList.contains('arq')) return abrirArquivo(n);
   if (td.dataset.k==='status') { if (pode.status()) abrirStatus(n, td); return; }
-  if (td.dataset.k==='rodopar' && n.rodopar_chave) { navigator.clipboard?.writeText(n.rodopar_chave); return toast('Chave de acesso copiada'); }
+  if (td.dataset.k==='rodopar' && n.rodopar_chave && !n.manifestada_em) { navigator.clipboard?.writeText(n.rodopar_chave); return toast('Chave de acesso copiada'); }
   if (td.classList.contains('ed')) editarCelula(n, td);
 });
 
@@ -1164,6 +1187,7 @@ async function contarConferencias(){
   ]);
   $('cQive').textContent = a.count ?? ''; $('cRod').textContent = b.count ?? ''; $('cCan').textContent = c.count ?? '';
   $('bQive').textContent = a.count ?? 0;
+  contarManif();
 }
 async function atualizacaoDados(){
   const [q, r] = await Promise.all([
@@ -1223,6 +1247,10 @@ async function importarSelecionadas(){
       }
       log.push(`✓ ${a.nome}: ${regs.length.toLocaleString('pt-BR')} registro(s)`); escreve();
     }
+    if (sel.some(a => a.tipo==='rodopar')) {
+      const { count } = await sb.from('nf_manifestacao_pendente').select('chave_acesso', { count:'exact', head:true });
+      if (count) log.push(`🔑 ${count.toLocaleString('pt-BR')} chave(s) aguardando manifestação — botão "Chaves para manifestação" na aba Notas`);
+    }
     const { data: n } = await sb.rpc('nf_preencher_fornecedores');
     if (n) log.push(`✓ ${n.toLocaleString('pt-BR')} nota(s) completadas com o código do fornecedor`);
     escreve(); toast('Importação concluída.');
@@ -1276,6 +1304,70 @@ $('dExport').onclick = () => {
     'No painel': r.nota_id ? (r.nota_status || 'SEM STATUS') : 'NÃO ESTÁ NO PAINEL', 'Valor no painel': r.nota_valor!=null ? Number(r.nota_valor) : null, 'Diferença': difDia(r) || null })), { cellDates:true, dateNF:'dd/mm/yyyy' });
   const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Rodopar do dia');
   XLSX.writeFile(wb, `Rodopar_${$('dDia').value}.xlsx`);
+};
+
+/* =====================================================================
+   MANIFESTAÇÃO
+   ===================================================================== */
+let maDados = [];
+async function contarManif(){
+  const { count } = await sb.from('nf_manifestacao_pendente').select('chave_acesso', { count:'exact', head:true });
+  $('bManif').textContent = count ? `(${count.toLocaleString('pt-BR')})` : '';
+}
+$('btnManif').onclick = () => { $('mManif').classList.remove('hide'); carregarManif(); };
+$('maFechar').onclick = () => $('mManif').classList.add('hide');
+['maDe','maAte'].forEach(id => $(id).onchange = carregarManif);
+$('maBloco').onchange = desenharManif;
+async function carregarManif(){
+  $('maResumo').textContent = 'Carregando…';
+  const todas = [];
+  for (let de = 0; ; de += 1000) {
+    let q = sb.from('nf_manifestacao_pendente').select('*').order('data_lancamento', {ascending:true}).order('chave_acesso').range(de, de+999);
+    if ($('maDe').value) q = q.gte('data_lancamento', $('maDe').value);
+    if ($('maAte').value) q = q.lte('data_lancamento', $('maAte').value);
+    const { data, error } = await q;
+    if (error) { $('maResumo').textContent = ''; return toast(erroMsg(error), true); }
+    todas.push(...data); if (data.length < 1000) break;
+  }
+  maDados = todas; desenharManif();
+}
+function desenharManif(){
+  const chaves = maDados.map(r => r.chave_acesso);
+  $('maChaves').value = chaves.join('\n');
+  $('maResumo').textContent = chaves.length ? `${chaves.length.toLocaleString('pt-BR')} chave(s) · ${brl(maDados.reduce((s,r)=>s+Number(r.valor||0),0))}` : 'Nenhuma chave pendente nesse período.';
+  $('maMarcar').disabled = !chaves.length;
+  const b = +$('maBloco').value;
+  $('maBlocos').innerHTML = b && chaves.length > b
+    ? Array.from({length: Math.ceil(chaves.length/b)}, (_,i) => `<button class="btn sm" data-b="${i}">Copiar bloco ${i+1} (${i*b+1}–${Math.min((i+1)*b, chaves.length)})</button>`).join('')
+    : '';
+  $('maBlocos').querySelectorAll('[data-b]').forEach(x => x.onclick = () => {
+    const i = +x.dataset.b; copiar(chaves.slice(i*b, (i+1)*b).join('\n'), `Bloco ${i+1} copiado`); x.style.opacity = .55; });
+}
+async function copiar(txt, msg){
+  try { await navigator.clipboard.writeText(txt); }
+  catch(_) { $('maChaves').select(); document.execCommand('copy'); }
+  toast(msg);
+}
+$('maCopiar').onclick = () => maDados.length ? copiar($('maChaves').value, `${maDados.length} chave(s) copiadas — cole no site da manifestação`) : toast('Nenhuma chave para copiar', true);
+$('maBaixar').onclick = () => {
+  const blob = new Blob([$('maChaves').value], { type:'text/plain' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `chaves_manifestacao_${new Date().toISOString().slice(0,10)}.txt`; a.click();
+};
+$('maMarcar').onclick = async () => {
+  const chaves = maDados.map(r => r.chave_acesso);
+  if (!chaves.length) return;
+  if (!confirm(`Confirmar que a manifestação das ${chaves.length} chave(s) listadas foi feita?\nA coluna RODOPAR dessas notas vai passar para FINALIZADO.`)) return;
+  $('maMarcar').disabled = true;
+  try {
+    for (let i=0; i<chaves.length; i+=1000) {
+      const { error } = await sb.from('nf_manifestacao').upsert(chaves.slice(i,i+1000).map(c => ({ chave_acesso: c })), { onConflict:'chave_acesso', ignoreDuplicates:true, defaultToNull:false });
+      if (error) throw error;
+    }
+    toast(`${chaves.length} chave(s) marcadas como manifestadas.`);
+    $('mManif').classList.add('hide');
+    contarManif(); carregarNotas();
+  } catch(e) { toast(erroMsg(e), true); }
+  $('maMarcar').disabled = false;
 };
 
 /* =====================================================================
