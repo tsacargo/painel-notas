@@ -201,7 +201,7 @@
   <!-- NOTAS (grade) -->
   <section id="abaNotas" style="display:flex;flex-direction:column;flex:1;min-height:0">
     <div class="barra">
-      <button class="btn pri grande" id="btnPdf" data-perm="lancar">⬆ Enviar PDFs das notas</button>
+      <button class="btn pri grande" id="btnPdf" data-perm="lancar">⬆ Enviar notas (PDF ou XML)</button>
       <input type="file" id="arqPdf" multiple accept=".pdf,.xml,application/pdf,text/xml,application/xml" class="hide">
       <input class="busca" id="busca" placeholder="Buscar NF, fornecedor, CNPJ, observação…">
       <button class="btn" id="btnLimpar">Limpar filtros</button>
@@ -213,7 +213,7 @@
     <div class="grade-wrap" id="gradeWrap">
       <table class="grade" id="grade"><colgroup id="cols"></colgroup><thead><tr id="cab"></tr></thead><tbody id="corpo"></tbody></table>
       <div id="carregando" style="padding:40px;text-align:center;color:var(--muted)">Carregando notas…</div>
-      <div class="soltar hide" id="soltar">Solte os PDFs aqui para ler as notas</div>
+      <div class="soltar hide" id="soltar">Solte aqui os PDFs ou XMLs das notas</div>
     </div>
     <div class="rodape"><span id="rodContagem"></span><span>Células amarelas = informação que falta nas notas em VALIDAÇÃO · clique na célula para editar</span><span id="rodSoma"></span></div>
   </section>
@@ -967,7 +967,7 @@ const lerBase64 = f => new Promise((ok, falha) => { const r = new FileReader(); 
 
 async function enviar(arquivos){
   arquivos = arquivos.filter(f => /\.(pdf|xml)$/i.test(f.name));
-  if (!arquivos.length) return toast('Envie arquivos .pdf (ou .xml)', true);
+  if (!arquivos.length) return toast('Envie arquivos .pdf ou .xml', true);
   arquivos.sort((a,b) => (/\.xml$/i.test(b.name)) - (/\.xml$/i.test(a.name)));   // XML antes: o PDF da mesma nota só é anexado
   $('envio').classList.remove('hide');
   const itens = arquivos.map(f => {
