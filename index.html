@@ -94,7 +94,10 @@
   .cod-falta{color:var(--bad);font-size:11px}
 
   .st{display:inline-flex;align-items:center;justify-content:space-between;gap:4px;min-width:0;max-width:100%;overflow:hidden;white-space:nowrap;border-radius:12px;padding:2px 7px 2px 9px;font-size:10.5px;font-weight:600;border:0;cursor:pointer;letter-spacing:.01em}
-  .st::after{content:"▾";font-size:9px;opacity:.75}
+  .st::after{content:"▾";font-size:9px;opacity:.75;position:absolute;right:7px;top:50%;transform:translateY(-50%)}
+  .st{position:relative;justify-content:center!important;text-align:center;padding-left:16px!important;padding-right:16px!important}
+  .st.ro{padding-left:9px!important;padding-right:9px!important}
+  .grade td[data-k=status] .st{display:flex}
   .grade td[data-k=status] .st{width:100%}
   .st.ro{cursor:default}.st.ro::after{content:""}
   .st.vazio{background:#fff;color:#80868b;border:1px dashed #b0b3b8;font-weight:500}
