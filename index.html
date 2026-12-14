@@ -756,7 +756,8 @@ function montarCabecalho(){
 function passaFiltros(n){
   if (statusOff.has(n.status ?? '')) return false;
   for (const [k, set] of Object.entries(filtros)) {
-    if (set instanceof Set) { if (!set.has(String(valorDe(n,k) ?? ''))) return false; }
+    if (set && set.tipo==='data') { if (!passaData(n[k], set)) return false; }
+    else if (set instanceof Set) { if (!set.has(String(valorDe(n,k) ?? ''))) return false; }
     else if (set && !norm(textoCelula(n,k)).includes(norm(set))) return false;
   }
   const b = norm($('busca').value.trim());
@@ -960,6 +961,7 @@ function abrirFiltro(k, th){
   const c = COLS.find(x => x.k===k);
   const pop = document.createElement('div'); pop.className = 'pop pop-filtro';
   let html = `<div class="ordena"><button class="btn sm" data-o="1">Ordenar A → Z</button><button class="btn sm" data-o="-1">Z → A</button></div>`;
+  if (c.ed==='data') return abrirFiltroData(k, th, pop, html);
   if (c.filtro==='lista') {
     const base = notas.filter(n => { const f = filtros[k]; delete filtros[k]; const ok = passaFiltros(n); if (f) filtros[k] = f; return ok; });
     const cont = new Map(); base.forEach(n => { const v = String(valorDe(n,k) ?? ''); cont.set(v, (cont.get(v)||0)+1); });
@@ -990,6 +992,52 @@ function abrirFiltro(k, th){
   pop.addEventListener('keydown', e => { if (e.key==='Enter') q('#fOk').click(); });
   posicionar(pop, th);
   (q('#fBusca') || q('#fTexto'))?.focus();
+}
+
+/* ---------- filtro de datas (por mês ou por período) */
+const MESES = ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
+const rotuloMes = ym => ym ? `${MESES[+ym.slice(5,7)-1]}/${ym.slice(0,4)}` : '(sem data)';
+function passaData(v, f){
+  const d = v ? String(v).slice(0,10) : '';
+  if (f.meses && !f.meses.has(d.slice(0,7))) return false;
+  if (f.de && (!d || d < f.de)) return false;
+  if (f.ate && (!d || d > f.ate)) return false;
+  return true;
+}
+function abrirFiltroData(k, th, pop, html){
+  html = html.replace('Ordenar A → Z','Mais antiga primeiro').replace('Z → A','Mais recente primeiro');
+  const atual = filtros[k]?.tipo==='data' ? filtros[k] : null;
+  const base = notas.filter(n => { const f = filtros[k]; delete filtros[k]; const ok = passaFiltros(n); if (f) filtros[k] = f; return ok; });
+  const cont = new Map(); base.forEach(n => { const m = n[k] ? String(n[k]).slice(0,7) : ''; cont.set(m, (cont.get(m)||0)+1); });
+  const meses = [...cont.keys()].sort().reverse();
+  const hoje = new Date(), iso = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+  const ontem = new Date(hoje); ontem.setDate(ontem.getDate()-1);
+  const iniMes = new Date(hoje.getFullYear(), hoje.getMonth(), 1), iniAnt = new Date(hoje.getFullYear(), hoje.getMonth()-1, 1), fimAnt = new Date(hoje.getFullYear(), hoje.getMonth(), 0);
+  html += `<div style="font-size:12px;font-weight:600;margin:4px 0">Atalhos</div>
+    <div class="ordena" style="flex-wrap:wrap">
+      <button class="btn sm" data-r="${iso(hoje)}|${iso(hoje)}">Hoje</button><button class="btn sm" data-r="${iso(ontem)}|${iso(ontem)}">Ontem</button>
+      <button class="btn sm" data-r="${iso(iniMes)}|${iso(hoje)}">Este mês</button><button class="btn sm" data-r="${iso(iniAnt)}|${iso(fimAnt)}">Mês passado</button></div>
+    <div style="font-size:12px;font-weight:600;margin:6px 0 2px">Período</div>
+    <div style="display:flex;gap:6px"><input type="date" id="fDe" value="${atual?.de||''}" style="flex:1;min-width:0"><input type="date" id="fAte" value="${atual?.ate||''}" style="flex:1;min-width:0"></div>
+    <div style="font-size:12px;font-weight:600;margin:8px 0 2px">Por mês</div>
+    <div class="acoes"><button class="lnk" id="fTodos">Selecionar tudo</button><button class="lnk" id="fNenhum">Limpar</button></div>
+    <div class="lista">${meses.map(m => `<label><input type="checkbox" value="${m}" ${!atual?.meses || atual.meses.has(m) ? 'checked' : ''}> ${rotuloMes(m)}<span class="q">${cont.get(m).toLocaleString('pt-BR')}</span></label>`).join('')}</div>
+    <div class="acoes" style="justify-content:flex-end"><button class="btn sm" id="fLimpar">Limpar filtro</button><button class="btn sm pri" id="fOk">OK</button></div>`;
+  pop.innerHTML = html;
+  const q = x => pop.querySelector(x);
+  pop.querySelectorAll('[data-o]').forEach(b => b.onclick = () => { ordem = { k, dir: +b.dataset.o }; fecharPop(); aplicar(); });
+  pop.querySelectorAll('[data-r]').forEach(b => b.onclick = () => { const [de, ate] = b.dataset.r.split('|'); filtros[k] = { tipo:'data', de, ate, meses:null }; fecharPop(); aplicar(); });
+  q('#fTodos').onclick = () => pop.querySelectorAll('.lista input').forEach(i => i.checked = true);
+  q('#fNenhum').onclick = () => pop.querySelectorAll('.lista input').forEach(i => i.checked = false);
+  q('#fLimpar').onclick = () => { delete filtros[k]; fecharPop(); aplicar(); };
+  q('#fOk').onclick = () => {
+    const tudo = [...pop.querySelectorAll('.lista input')], sel = tudo.filter(i => i.checked).map(i => i.value);
+    const f = { tipo:'data', de: q('#fDe').value || null, ate: q('#fAte').value || null, meses: sel.length === tudo.length ? null : new Set(sel) };
+    if (!f.de && !f.ate && !f.meses) delete filtros[k]; else filtros[k] = f;
+    fecharPop(); aplicar();
+  };
+  pop.addEventListener('keydown', e => { if (e.key==='Enter') q('#fOk').click(); });
+  posicionar(pop, th);
 }
 
 /* ---------- nova linha manual */
