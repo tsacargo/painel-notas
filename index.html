@@ -450,14 +450,14 @@ const Leitor = (() => {
     },
     qive_nfe: {
       nome: 'Qive / Arquivei — NF-e',
-      spec: { numero: [/^NUMERO$/], tomador: [/^CNPJ$/], emissao: [/^DATA EMISSAO/], emitente: [/^CNPJ EMITENTE/], razao: [/^NOME PJ EMITENTE|^NOME.*EMITENTE/],
+      spec: { numero: [/^NUMERO$/], tomador: [/^CNPJ$|^CNPJ DESTINATARIO|^CPF ?\/ ?CNPJ DESTINATARIO/], emissao: [/^DATA EMISSAO|^DATA DE EMISSAO/], emitente: [/^CNPJ EMITENTE/], razao: [/^NOME PJ EMITENTE|^NOME.*EMITENTE|^RAZAO.*EMITENTE/],
               valor: [/^VALOR TOTAL DA NOTA/], chave: [/^CHAVE/], et1: [/^ETIQUETA/, 0], et2: [/^ETIQUETA/, 1] },
       obrig: ['numero', 'emitente', 'valor'],
     },
     qive_nfs: {
       nome: 'Qive / Arquivei — NFS-e',
       spec: { numero: [/^NUMERO$/], tomador: [/TOMADOR/], emissao: [/^DATA DE EMISSAO/], emitente: [/^CPF ?\/? ?CNPJ PRESTADOR|PRESTADOR.*CNPJ|CNPJ.*PRESTADOR/],
-              razao: [/^NOME.*PRESTADOR/], valor: [/^VALOR SERVICOS/], cancel: [/CANCELAMENTO/] },
+              razao: [/^NOME.*PRESTADOR|^PRESTADOR.*(NOME|RAZAO)/], valor: [/^VALOR SERVICOS|^VALOR DOS SERVICOS/], cancel: [/CANCELAMENTO/] },
       obrig: ['numero', 'emitente', 'valor'],
     },
     rodopar: {
@@ -528,9 +528,15 @@ const Leitor = (() => {
       const numero = semZ(r[c.numero]), emit = semZ(r[c.emitente]);
       if (!numero || !emit) return null;
       const ch = c.chave >= 0 ? dig(r[c.chave]) : '';
+      // exportação do Qive traz as etiquetas juntas: "0 TARGET, 1 ABASTECIMENTO"
+      let et1 = c.et1 >= 0 ? txt(r[c.et1]) : null, et2 = c.et2 >= 0 ? txt(r[c.et2]) : null;
+      if (et1 && !et2 && /^\s*\d+\s+\S/.test(et1)) {
+        const partes = et1.split(/\s*,\s*(?=\d+\s)/).map(x => x.replace(/^\s*\d+\s+/, '').trim());
+        et1 = partes[0] || null; et2 = partes[1] || null;
+      }
       return { tipo: 'NFE', numero, cnpj_emitente: emit, razao_social: txt(r[c.razao]), cnpj_tomador: c.tomador >= 0 ? cnpj14(r[c.tomador]) : null,
                data_emissao: data(r[c.emissao]), valor: valor(r[c.valor]), chave_acesso: ch.length === 44 ? ch : null,
-               etiqueta1: c.et1 >= 0 ? txt(r[c.et1]) : null, etiqueta2: c.et2 >= 0 ? txt(r[c.et2]) : null, data_cancelamento: null };
+               etiqueta1: et1, etiqueta2: et2, data_cancelamento: null };
     },
     qive_nfs(r, c) {
       const numero = semZ(r[c.numero]), emit = semZ(r[c.emitente]);
@@ -1213,7 +1219,7 @@ async function abrirArquivo(n){
    ===================================================================== */
 let confAba = 'dia', confDados = [], confIniciado = false;
 const CONF = {
-  qive: 'Faz o papel do PROCV da planilha: confronta a exportação do Qive (NF-e e NFS-e) com as notas do painel. #N/A = nota do Qive que ainda não foi lançada no painel (as canceladas ficam de fora). Marque e clique em "Criar selecionadas" — elas entram sem status.',
+  qive: 'Faz o papel do PROCV da planilha: confronta a exportação do Qive (NF-e e NFS-e) com as notas do painel. #N/A = nota do Qive que ainda não foi lançada no painel (ficam de fora as canceladas e as com a etiqueta CANCELADA no Qive). Marque e clique em "Criar selecionadas" — elas entram sem status.',
   rodopar: 'Notas com status OK que ainda não aparecem no relatório do Rodopar (chave de acesso, ou número da nota + código do fornecedor) e que não foram marcadas como FINALIZADO à mão. Notas "sem cadastro" só batem depois que o fornecedor estiver na base.',
   cancel: 'Notas que o Qive mostra como canceladas, mas que no painel não estão como CANCELADA/CANCELAR.',
 };
@@ -1264,7 +1270,7 @@ function desenharConf(){
     : `<tr><th>Status</th><th>NF</th><th>Fornecedor</th><th>COD.</th><th>Emissão</th><th>Valor</th><th>Departamento</th><th>${confAba==='rodopar'?'OK em':'Cancelada no Qive em'}</th></tr>`;
   $('cBody').innerHTML = confDados.length ? confDados.map((r,i) => qive
     ? `<tr class="cl" data-i="${i}"><td>${r.nota_id ? '' : `<input type="checkbox" data-sel="${i}" style="width:auto">`}</td>
-        <td>${r.nota_id ? chipStatus(r.nota_status,'ro') : (r.data_cancelamento ? '<span class="na">cancelada</span>' : '<b style="color:var(--bad)">#N/A</b>')}</td><td>${esc(r.tipo)}</td><td>${esc(r.numero)}</td><td class="txt">${esc(r.razao_social||'')}</td><td>${esc(r.cnpj_emitente)}</td><td>${esc(tsaDe(r.cnpj_tomador))}</td><td>${dataBR(r.data_emissao)}</td><td>${brl(r.valor)}</td><td>${esc([r.etiqueta1,r.etiqueta2].filter(Boolean).join(' · '))}</td></tr>`
+        <td>${r.nota_id ? chipStatus(r.nota_status,'ro') : (r.data_cancelamento || /^CANCELAD/i.test(r.etiqueta1||'') || /^CANCELAD/i.test(r.etiqueta2||'') ? '<span class="na">cancelada</span>' : '<b style="color:var(--bad)">#N/A</b>')}</td><td>${esc(r.tipo)}</td><td>${esc(r.numero)}</td><td class="txt">${esc(r.razao_social||'')}</td><td>${esc(r.cnpj_emitente)}</td><td>${esc(tsaDe(r.cnpj_tomador))}</td><td>${dataBR(r.data_emissao)}</td><td>${brl(r.valor)}</td><td>${esc([r.etiqueta1,r.etiqueta2].filter(Boolean).join(' · '))}</td></tr>`
     : `<tr class="cl" data-i="${i}"><td>${chipStatus(r.status,'ro')}</td><td>${esc(r.numero)}</td><td class="txt">${esc(r.razao_social_emitente||fmtCnpj(r.cnpj_emitente))}</td><td>${r.fornecedor_cod ?? '<span class="cod-falta">sem cadastro</span>'}</td><td>${dataBR(r.data_emissao)}</td><td>${brl(r.valor)}</td><td>${esc(r.departamento)}</td><td>${confAba==='rodopar'?dataBR(r.aprovado_em):dataBR(r.qive_cancelada_em)}</td></tr>`).join('')
     : `<tr><td colspan="10" style="padding:30px;text-align:center;color:var(--muted)">Nada pendente aqui.</td></tr>`;
   if (qive) {
