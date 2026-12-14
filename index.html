@@ -272,14 +272,13 @@
       <div class="tab-simples"><table><thead><tr><th>Documento</th><th>Tipo</th><th>Fornecedor (Rodopar)</th><th>Valor Rodopar</th><th>Lançado por</th><th>No painel</th><th>Valor no painel</th><th>Diferença</th></tr></thead><tbody id="dBody"></tbody></table></div>
     </div>
     <div id="confPed" class="secao hide">
-      <p class="sub">Confronta o relatório <b>Listagem de Pedidos de Compra</b> do Rodopar com as notas do painel, pelo <b>nome do fornecedor + valor</b> (o relatório não traz CNPJ). Também acha somas: várias notas de um pedido, ou vários pedidos numa nota. Ao vincular, o número do pedido vai para a coluna <b>Nº Ped.</b> da nota. Reprovados e cancelados ficam de fora. Importe antes o relatório em <b>Importar dados</b>.</p>
+      <p class="sub">Confronta o relatório <b>Listagem de Pedidos de Compra</b> do Rodopar com as notas do painel, pelo <b>nome do fornecedor + valor</b> (o relatório não traz CNPJ). Também acha somas: várias notas de um pedido, ou vários pedidos numa nota. Ao vincular, o número do pedido vai para a coluna <b>Nº Ped.</b> e o status muda conforme o pedido: <b>PENDENTE DE PEDIDO → APROVAÇÃO</b> se o pedido ainda aguarda aprovação (Cadastrado/Pendente), <b>→ LANÇAMENTO</b> se já foi liberado (Aprovado/Baixado). Nota em APROVAÇÃO cujo pedido foi liberado depois também passa para LANÇAMENTO. Reprovados e cancelados ficam de fora. Importe antes o relatório em <b>Importar dados</b>.</p>
       <div class="linha">
         <label>Pedidos de<input type="date" id="pDe"></label>
         <label>até<input type="date" id="pAte"></label>
-        <label>Mostrar<select id="pModo"><option value="sug">Sugestões de vínculo</option><option value="div">Mesmo fornecedor, valor diferente</option><option value="notas">Notas sem pedido</option><option value="peds">Pedidos sem nota</option><option value="vinc">Já vinculadas</option></select></label>
+        <label>Mostrar<select id="pModo"><option value="st">Status a mudar</option><option value="sug">Sugestões de vínculo</option><option value="div">Mesmo fornecedor, valor diferente</option><option value="notas">Notas sem pedido</option><option value="peds">Pedidos sem nota</option><option value="vinc">Já vinculadas</option></select></label>
         <label style="flex:1;min-width:180px">Buscar<input id="pBusca" placeholder="fornecedor, NF ou pedido"></label>
         <label id="pNotasTodasWrap" class="hide" style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" id="pNotasTodas" style="width:auto"> incluir DIRETA, CPZ, TARGET, NSC</label>
-        <label id="pFormWrap" style="flex-direction:row;align-items:center;gap:6px" title="Na coluna Possui Pedido de Compra"><input type="checkbox" id="pFormalizar" style="width:auto"> ao vincular, FORMALIZAR vira SIM</label>
         <button class="btn" id="pExport">Exportar Excel</button>
         <button class="btn pri" id="pVincular">Vincular selecionadas</button>
       </div>
@@ -1683,6 +1682,7 @@ $('dExport').onclick = () => {
 let pedRes = null, pedLista = [], pedPedidos = [], pedNotas = [];
 const PED_SEM = ['SIM','FORMALIZAR',null,''];   // notas que deveriam ter pedido
 const PED_MODOS = {
+  st:   'Status a mudar',
   sug:  'Sugestões de vínculo',
   div:  'Mesmo fornecedor, valor diferente',
   notas:'Notas sem pedido',
@@ -1695,7 +1695,7 @@ const PED_MODOS = {
   ['pDe','pAte'].forEach(id => $(id).onchange = carregarPed);
   ['pModo','pNotasTodas'].forEach(id => $(id).onchange = desenharPed);
   $('pBusca').oninput = () => { clearTimeout(iniciarPed._t); iniciarPed._t = setTimeout(desenharPed, 250); };
-  $('pVincular').onclick = vincularSelecionadas;
+  $('pVincular').onclick = () => $('pModo').value==='st' ? aplicarStatusPed() : vincularSelecionadas();
   $('pExport').onclick = exportarPed;
 })();
 async function todasLinhas(q){
@@ -1719,11 +1719,29 @@ async function carregarPed(){
     pedPedidos = peds; pedNotas = nts;
     $('pAtual').textContent = ult.data?.[0] ? `Pedidos importados em ${dataHoraBR(ult.data[0].importado_em)}` : 'Nenhum relatório de pedidos importado ainda';
     pedRes = Casador.casar(peds, nts);
-    $('cPed').textContent = pedRes.sugestoes.length || '';
+    $('cPed').textContent = mudancasStatus().length || '';
     desenharPed();
   } catch(e) { pedRes = null; $('pResumo').innerHTML = ''; toast(erroMsg(e), true); }
 }
 const pedTxt = p => `${p.pedido}`;
+// pedido liberado = aprovado/baixado no Rodopar; aguardando = cadastrado/pendente
+const pedLiberado = p => p.liberado==='S' || /^(APROVADO|BAIXADO)/i.test(p.situacao||'');
+const pedMorto = p => /REPROVADO|CANCELADO/i.test(p.situacao||'');
+function statusPeloPedido(n, pedidos){
+  const ps = pedidos.filter(p => p.valor!=null);
+  if (!ps.length || ps.some(pedMorto)) return null;
+  const lib = ps.every(pedLiberado);
+  if (n.status==='PENDENTE DE PEDIDO') return lib ? 'LANÇAMENTO' : 'APROVAÇÃO';
+  if (n.status==='APROVAÇÃO' && lib) return 'LANÇAMENTO';
+  return null;
+}
+function mudancasStatus(){
+  const out = [];
+  for (const [g, vinculado] of [...pedRes.sugestoes.map(g => [g,false]), ...pedRes.vinculados.map(g => [g,true])])
+    for (const n of g.notas) { const novo = statusPeloPedido(n, g.pedidos); if (novo) out.push({ nota:n, pedidos:g.pedidos, novo, vinculado }); }
+  return out;
+}
+const setaStatus = (n, novo) => novo ? `${chipStatus(n.status,'ro')} <b>→</b> ${chipStatus(novo,'ro')}` : `${chipStatus(n.status,'ro')} <span class="orig">fica</span>`;
 function notaCurta(n){ return `<div><b>${esc(n.numero)}</b> · ${dataBR(n.data_emissao)} · ${brl(n.valor)} <span class="orig">${esc(n.possui_pedido||'—')}</span> ${chipStatus(n.status,'ro')}</div>`; }
 function pedCurto(p){ return `<div><b>${esc(p.pedido)}</b> · ${dataBR(p.data_pedido)} · ${brl(p.valor)} <span class="orig">${esc(p.situacao||'')}</span></div>`; }
 function desenharPed(){
@@ -1732,23 +1750,32 @@ function desenharPed(){
   const b = norm($('pBusca').value.trim());
   const notaNoPeriodo = n => n.data_emissao >= de && n.data_emissao <= ate;
   const notasSem = pedRes.notasSem.filter(n => notaNoPeriodo(n) && ($('pNotasTodas').checked || PED_SEM.includes(n.possui_pedido ?? null)));
-  const n = { sug: pedRes.sugestoes.length, div: pedRes.divergentes.length, notas: notasSem.length, peds: pedRes.pedidosSem.length, vinc: pedRes.vinculados.length };
+  const mud = mudancasStatus();
+  const n = { st: mud.length, sug: pedRes.sugestoes.length, div: pedRes.divergentes.length, notas: notasSem.length, peds: pedRes.pedidosSem.length, vinc: pedRes.vinculados.length };
   const card = (k, cor) => `<div data-m="${k}" style="background:${modo===k?'#e9dff7':cor};border-radius:8px;padding:8px 14px;cursor:pointer;${modo===k?'outline:2px solid var(--roxo)':''}"><div style="font-size:11px;text-transform:uppercase;color:#5f6368">${PED_MODOS[k]}</div><div style="font-size:20px;font-weight:600">${n[k]}</div></div>`;
-  $('pResumo').innerHTML = card('sug','#e6f4ea') + card('div','#fef7e0') + card('notas','#fce8e6') + card('peds','#f1f3f4') + card('vinc','#f1f3f4')
+  $('pResumo').innerHTML = card('st','#e8f0fe') + card('sug','#e6f4ea') + card('div','#fef7e0') + card('notas','#fce8e6') + card('peds','#f1f3f4') + card('vinc','#f1f3f4')
     + `<div style="align-self:center;color:var(--muted)">${pedPedidos.length} pedido(s) no período · ${pedPedidos.filter(p => /REPROVADO|CANCELADO/i.test(p.situacao||'')).length} reprovados/cancelados ficam de fora</div>`;
   $('pResumo').querySelectorAll('[data-m]').forEach(d => d.onclick = () => { $('pModo').value = d.dataset.m; desenharPed(); });
   $('pNotasTodasWrap').classList.toggle('hide', modo!=='notas');
-  $('pVincular').classList.toggle('hide', modo!=='sug' || !pode.editar());
-  $('pFormWrap').classList.toggle('hide', !['sug','div'].includes(modo) || !pode.editar());
+  $('pVincular').classList.toggle('hide', !['sug','st'].includes(modo) || !pode.editar());
+  $('pVincular').textContent = modo==='st' ? 'Aplicar status selecionados' : 'Vincular selecionadas';
   const casa = (...txts) => !b || txts.some(t => norm(t).includes(b));
   let head, linhas;
-  if (modo==='sug') {
+  if (modo==='st') {
+    pedLista = mud.filter(m => casa(m.nota.razao_social_emitente, m.nota.numero, ...m.pedidos.map(pedTxt)));
+    head = '<tr><th><input type="checkbox" id="pTodos" checked style="width:auto"></th><th>Status</th><th>Nota</th><th>Fornecedor</th><th>Pedido(s) no Rodopar</th><th></th></tr>';
+    linhas = pedLista.map((m,i) => `<tr><td><input type="checkbox" data-sel="${i}" checked style="width:auto"></td><td>${setaStatus(m.nota, m.novo)}</td>
+      <td><b>${esc(m.nota.numero)}</b> · ${dataBR(m.nota.data_emissao)} · ${brl(m.nota.valor)}</td><td class="txt">${esc(m.nota.razao_social_emitente)}</td>
+      <td>${m.pedidos.length>4 ? `<div><b>${m.pedidos.length} pedidos</b> · total ${brl(m.pedidos.reduce((t,p)=>t+Number(p.valor||0),0))} <span class="orig">${esc([...new Set(m.pedidos.map(p=>p.situacao))].join(' / '))}</span></div>` : m.pedidos.map(pedCurto).join('')}</td>
+      <td>${m.vinculado ? '<span class="orig">já vinculada</span>' : '<span class="orig">vincula junto</span>'}</td></tr>`);
+  } else if (modo==='sug') {
     pedLista = pedRes.sugestoes.filter(s => casa(s.notas[0].razao_social_emitente, s.pedidos[0].fornecedor, ...s.notas.map(x=>x.numero), ...s.pedidos.map(pedTxt)));
-    head = '<tr><th><input type="checkbox" id="pTodos" checked style="width:auto"></th><th>Como bateu</th><th>Fornecedor (painel)</th><th>Nota(s)</th><th>Fornecedor (pedido)</th><th>Pedido(s)</th></tr>';
+    head = '<tr><th><input type="checkbox" id="pTodos" checked style="width:auto"></th><th>Como bateu</th><th>Fornecedor (painel)</th><th>Nota(s)</th><th>Fornecedor (pedido)</th><th>Pedido(s)</th><th>Status ao vincular</th></tr>';
     linhas = pedLista.map((s,i) => `<tr><td><input type="checkbox" data-sel="${i}" checked style="width:auto"></td>
       <td>${s.tipo==='exato' ? '<span style="color:var(--ok,#137333);font-weight:600">mesmo valor</span>' : `<span style="color:#b06000;font-weight:600">soma (${s.notas.length} nota${s.notas.length>1?'s':''} × ${s.pedidos.length} pedido${s.pedidos.length>1?'s':''})</span>`}</td>
       <td class="txt">${esc(s.notas[0].razao_social_emitente)}</td><td>${s.notas.map(notaCurta).join('')}</td>
-      <td class="txt">${esc(s.pedidos[0].fornecedor)}</td><td>${s.pedidos.length>4 ? s.pedidos.slice(0,3).map(pedCurto).join('') + `<div class="orig">+ ${s.pedidos.length-3} pedidos · total ${brl(s.pedidos.reduce((t,p)=>t+Number(p.valor),0))}</div>` : s.pedidos.map(pedCurto).join('')}</td></tr>`);
+      <td class="txt">${esc(s.pedidos[0].fornecedor)}</td><td>${s.pedidos.length>4 ? s.pedidos.slice(0,3).map(pedCurto).join('') + `<div class="orig">+ ${s.pedidos.length-3} pedidos · total ${brl(s.pedidos.reduce((t,p)=>t+Number(p.valor),0))}</div>` : s.pedidos.map(pedCurto).join('')}</td>
+      <td>${s.notas.map(n => `<div>${setaStatus(n, statusPeloPedido(n, s.pedidos))}</div>`).join('')}</td></tr>`);
   } else if (modo==='div') {
     pedLista = pedRes.divergentes.filter(d => casa(d.nota.razao_social_emitente, d.nota.numero, ...d.pedidos.map(p=>p.fornecedor), ...d.pedidos.map(pedTxt)));
     head = '<tr><th>Nota</th><th>Fornecedor (painel)</th><th>Valor da nota</th><th>Pedidos do mesmo fornecedor sem nota — clique para vincular</th></tr>';
@@ -1773,11 +1800,12 @@ function desenharPed(){
   $('pHead').innerHTML = head;
   $('pBody').innerHTML = linhas.join('') || `<tr><td colspan="10" style="padding:30px;text-align:center;color:var(--muted)">Nada aqui.</td></tr>`;
   $('pContagem').textContent = `${pedLista.length} item(ns)`;
-  if (modo==='sug') $('pTodos').onchange = e => $('pBody').querySelectorAll('[data-sel]').forEach(c => c.checked = e.target.checked);
+  if (['sug','st'].includes(modo)) $('pTodos').onchange = e => $('pBody').querySelectorAll('[data-sel]').forEach(c => c.checked = e.target.checked);
   $('pBody').querySelectorAll('tr.cl').forEach(tr => tr.onclick = () => { irPara('notas'); $('busca').value = tr.dataset.nf; aplicar(); });
   $('pBody').querySelectorAll('[data-div]').forEach(bt => bt.onclick = async () => {
     const d = pedLista[+bt.dataset.div], p = d.pedidos.find(x => String(x.pedido)===bt.dataset.ped);
-    if (!confirm(`Vincular a NF ${d.nota.numero} (${brl(d.nota.valor)}) ao pedido ${p.pedido} (${brl(p.valor)})?\nDiferença: ${brl(Number(d.nota.valor)-Number(p.valor))}`)) return;
+    const novo = statusPeloPedido(d.nota, [p]);
+    if (!confirm(`Vincular a NF ${d.nota.numero} (${brl(d.nota.valor)}) ao pedido ${p.pedido} (${brl(p.valor)})?\nDiferença: ${brl(Number(d.nota.valor)-Number(p.valor))}` + (novo ? `\nStatus: ${d.nota.status} → ${novo}` : ''))) return;
     await gravarVinculos([{ notas:[d.nota], pedidos:[p] }]);
   });
   $('pBody').querySelectorAll('[data-desv]').forEach(bt => bt.onclick = async () => {
@@ -1789,13 +1817,12 @@ function desenharPed(){
   });
 }
 async function gravarVinculos(grupos){
-  const trocar = $('pFormalizar').checked;
   const upd = [];
   for (const g of grupos) for (const n of g.notas) {
     const nums = g.pedidos.map(p => String(p.pedido));
     const atuais = String(n.pedido_numero||'').split(/[^\d]+/).filter(Boolean);
     const o = { pedido_numero: [...new Set([...atuais, ...nums])].join(', ') };
-    if (trocar && (n.possui_pedido==='FORMALIZAR' || !n.possui_pedido)) o.possui_pedido = 'SIM';
+    const novo = statusPeloPedido(n, g.pedidos); if (novo) o.status = novo;
     upd.push([n.id, o]);
   }
   let ok = 0, erro = null;
@@ -1803,16 +1830,27 @@ async function gravarVinculos(grupos){
     const r = await Promise.all(upd.slice(i,i+20).map(([id,o]) => sb.from('nf_notas').update(o).eq('id', id)));
     r.forEach(x => x.error ? (erro = x.error) : ok++);
   }
-  if (erro) toast(`${ok} nota(s) vinculadas; erro em outras: ${erroMsg(erro)}`, true); else toast(`${ok} nota(s) vinculadas ao pedido.`);
+  if (erro) toast(`${ok} nota(s) vinculadas; erro em outras: ${erroMsg(erro)}`, true); else toast(`${ok} nota(s) atualizadas.`);
   await carregarPed(); carregarNotas();
 }
 async function vincularSelecionadas(){
   const sel = [...$('pBody').querySelectorAll('[data-sel]:checked')].map(c => pedLista[+c.dataset.sel]);
   if (!sel.length) return toast('Marque as sugestões que quer vincular', true);
   const qtd = sel.reduce((t,s)=>t+s.notas.length,0);
-  if (!confirm(`Gravar o número do pedido em ${qtd} nota(s)?` + ($('pFormalizar').checked ? '\nAs que estão como FORMALIZAR ou em branco em "Possui pedido" passam para SIM.' : ''))) return;
+  const mudam = sel.flatMap(s => s.notas.map(n => statusPeloPedido(n, s.pedidos))).filter(Boolean);
+  const txt = mudam.length ? `\n${mudam.filter(x=>x==='APROVAÇÃO').length} passam para APROVAÇÃO e ${mudam.filter(x=>x==='LANÇAMENTO').length} para LANÇAMENTO (as que estão em PENDENTE DE PEDIDO/APROVAÇÃO).` : '';
+  if (!confirm(`Gravar o número do pedido em ${qtd} nota(s)?` + txt)) return;
   $('pVincular').disabled = true;
   await gravarVinculos(sel);
+  $('pVincular').disabled = false;
+}
+async function aplicarStatusPed(){
+  const sel = [...$('pBody').querySelectorAll('[data-sel]:checked')].map(c => pedLista[+c.dataset.sel]);
+  if (!sel.length) return toast('Marque as notas', true);
+  const a = sel.filter(m => m.novo==='APROVAÇÃO').length, l = sel.length - a;
+  if (!confirm(`Mudar o status de ${sel.length} nota(s)?\n${a} → APROVAÇÃO · ${l} → LANÇAMENTO\nAs que ainda não estão vinculadas recebem o número do pedido.`)) return;
+  $('pVincular').disabled = true;
+  await gravarVinculos(sel.map(m => ({ notas:[m.nota], pedidos:m.pedidos })));
   $('pVincular').disabled = false;
 }
 function exportarPed(){
@@ -1820,6 +1858,7 @@ function exportarPed(){
   const d = v => v ? new Date(String(v).slice(0,10)+'T12:00') : null, num = v => v==null ? null : Number(v);
   const wb = XLSX.utils.book_new();
   const aba = (nome, linhas) => { if (linhas.length) XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(linhas, { cellDates:true, dateNF:'dd/mm/yyyy' }), nome); };
+  aba('Status a mudar', mudancasStatus().map(m => ({ 'NF': m.nota.numero, 'Fornecedor': m.nota.razao_social_emitente, 'Emissão': d(m.nota.data_emissao), 'Valor NF': num(m.nota.valor), 'Status atual': m.nota.status, 'Novo status': m.novo, 'Pedido(s)': m.pedidos.map(p=>p.pedido).join(', '), 'Situação do pedido': [...new Set(m.pedidos.map(p=>p.situacao))].join(' / ') })));
   aba('Sugestões', pedRes.sugestoes.flatMap(s => s.notas.map(n => ({ 'Como bateu': s.tipo==='exato' ? 'mesmo valor' : 'soma', 'NF': n.numero, 'Fornecedor': n.razao_social_emitente, 'Emissão': d(n.data_emissao), 'Valor NF': num(n.valor), 'Possui pedido': n.possui_pedido, 'Status': n.status, 'Pedido(s)': s.pedidos.map(p=>p.pedido).join(', '), 'Valor pedido(s)': s.pedidos.reduce((t,p)=>t+Number(p.valor),0) }))));
   aba('Valor diferente', pedRes.divergentes.map(x => ({ 'NF': x.nota.numero, 'Fornecedor': x.nota.razao_social_emitente, 'Emissão': d(x.nota.data_emissao), 'Valor NF': num(x.nota.valor), 'Possui pedido': x.nota.possui_pedido, 'Pedidos do fornecedor': x.pedidos.map(p => `${p.pedido} (${brl(p.valor)})`).join(' ; ') })));
   aba('Notas sem pedido', pedRes.notasSem.filter(n => n.data_emissao >= $('pDe').value && n.data_emissao <= $('pAte').value).map(n => ({ 'NF': n.numero, 'Fornecedor': n.razao_social_emitente, 'Emissão': d(n.data_emissao), 'Valor': num(n.valor), 'Possui pedido': n.possui_pedido, 'Status': n.status, 'Departamento': n.departamento })));
