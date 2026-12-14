@@ -213,13 +213,16 @@
     <div class="barra">
       <button class="btn pri grande" id="btnPdf" data-perm="lancar">⬆ Enviar notas (PDF ou XML)</button>
       <input type="file" id="arqPdf" multiple accept=".pdf,.xml,application/pdf,text/xml,application/xml" class="hide">
+      <select id="selLote" title="Quais notas mostrar" style="max-width:230px"><option value="">Notas abertas</option></select>
       <input class="busca" id="busca" placeholder="Buscar NF, fornecedor, CNPJ, observação…">
       <button class="btn" id="btnLimpar">Limpar filtros</button>
       <span style="flex:1"></span>
+      <button class="btn" id="btnLotes" data-perm="cadastros">📦 Lotes</button>
       <button class="btn" id="btnManif">🔑 Chaves para manifestação <b id="bManif"></b></button>
       <button class="btn" id="btnNova" data-perm="lancar">+ Nova linha</button>
       <button class="btn" id="btnExport">Exportar Excel</button>
     </div>
+    <div class="aviso hide" id="avisoLote" style="margin:0;border-radius:0;background:#efe8f8;color:#3b1d63"></div>
     <div class="chips-status" id="chipsStatus"></div>
     <div class="grade-wrap" id="gradeWrap">
       <table class="grade" id="grade"><colgroup id="cols"></colgroup><thead><tr id="cab"></tr></thead><tbody id="corpo"></tbody></table>
@@ -296,7 +299,7 @@
     </div>
     <div class="secao">
       <h2>Notas por status</h2>
-      <p class="sub">Todas as notas do painel. Filtre pela data de emissão, se quiser. Clique num status para abrir as notas na grade.</p>
+      <p class="sub">Notas abertas do painel (lotes fechados não entram — escolha o lote na aba Notas para vê-los). Filtre pela data de emissão, se quiser. Clique num status para abrir as notas na grade.</p>
       <div class="linha">
         <label>Emissão de<input type="date" id="stDe"></label>
         <label>até<input type="date" id="stAte"></label>
@@ -373,6 +376,26 @@
     <label>CNPJ do fornecedor<input id="mCnpj" inputmode="numeric"></label>
     <p class="sub">As demais colunas você preenche direto na grade.</p>
     <div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" id="mCancelar">Cancelar</button><button class="btn pri" id="mCriar">Criar linha</button></div>
+  </div>
+</div>
+
+<!-- lotes -->
+<div class="modal hide" id="mLotes">
+  <div class="caixa" style="width:min(820px,94vw);max-height:90vh;overflow:auto">
+    <div style="display:flex;align-items:center"><h2 style="flex:1">Lotes (fechamento bimestral)</h2><button class="btn sm" id="loFechar">Fechar ✕</button></div>
+    <p class="sub">Fechar um lote tira da grade as notas <b>resolvidas</b> do período (pela data de emissão): OK com Rodopar FINALIZADO, e CANCELADA, CANCELAR, RECUSAR ou DEVOLUÇÃO. As pendentes continuam na grade. Notas de lote fechado ficam <b>travadas</b> — só o admin reabre.</p>
+    <div class="secao" style="background:#faf8fd">
+      <h2 style="font-size:14px">Fechar novo lote</h2>
+      <div class="linha">
+        <label>Emissão de<input type="date" id="loDe"></label>
+        <label>até<input type="date" id="loAte"></label>
+        <label style="flex:1;min-width:160px">Nome do lote<input id="loNome"></label>
+        <button class="btn" id="loPrevia">Ver prévia</button>
+      </div>
+      <div id="loResumo"></div>
+    </div>
+    <h2 style="font-size:14px;margin:14px 0 6px">Lotes fechados</h2>
+    <div class="tab-simples"><table><thead><tr><th>Lote</th><th>Período (emissão)</th><th>Notas</th><th>Valor</th><th>Fechado em</th><th>Por</th><th></th></tr></thead><tbody id="loLista"></tbody></table></div>
   </div>
 </div>
 
@@ -766,6 +789,7 @@ async function iniciar(){
   $('uNome').textContent = u.nome || u.email; $('uPerfil').textContent = PERFIS[u.perfil];
   document.querySelectorAll('[data-perm]').forEach(el => { if (!pode[el.dataset.perm]()) el.classList.add('hide'); });
   await carregarApoio();
+  await carregarLotes();
   montarCabecalho();
   await carregarNotas();
   contarConferencias();
@@ -802,7 +826,10 @@ function irPara(a){
 async function carregarNotas(){
   const todas = [];
   for (let de = 0; ; de += 1000) {
-    const { data, error } = await sb.from('nf_notas_v').select('*').order('id', {ascending:false}).range(de, de+999);
+    let q = sb.from('nf_notas_v').select('*').order('id', {ascending:false}).range(de, de+999);
+    const lt = $('selLote').value;
+    if (lt === '') q = q.is('lote_id', null); else if (lt !== 'todas') q = q.eq('lote_id', +lt);
+    const { data, error } = await q;
     if (error) { toast(erroMsg(error), true); break; }
     todas.push(...data);
     $('carregando').textContent = `Carregando notas… ${todas.length.toLocaleString('pt-BR')}`;
@@ -810,6 +837,10 @@ async function carregarNotas(){
   }
   notas = todas;
   $('carregando').classList.add('hide');
+  const lt = $('selLote').value, l = lotes.find(x => String(x.id) === lt);
+  $('avisoLote').classList.toggle('hide', !lt);
+  $('avisoLote').innerHTML = lt === 'todas' ? '📦 Mostrando <b>todas as notas</b>, abertas e de lotes fechados. As de lote fechado ficam só para consulta.'
+    : l ? `📦 <b>Lote ${esc(l.nome)}</b> (emissão ${dataBR(l.de)} a ${dataBR(l.ate)}) — fechado em ${dataHoraBR(l.fechado_em)} por ${esc(l.fechado_por||'')}. <b>Somente consulta.</b>` : '';
   aplicar();
 }
 
@@ -884,11 +915,11 @@ function textoCelula(n, k){
 }
 
 function linhaHTML(n){
-  const vit = !n.status || n.status==='VALIDAÇÃO';
+  const vit = !n.lote_id && (!n.status || n.status==='VALIDAÇÃO');
   return `<tr data-id="${n.id}">` + COLS.map(c => {
     const k = c.k, cls = [c.esq?'esq':'', c.dir?'dir':''];
     if (k==='arquivo') return `<td class="arq" title="Ver arquivo e histórico">${n.arquivo_pdf||n.arquivo_xml ? '📄' : '<span class="sem">·</span>'}</td>`;
-    if (k==='status') return `<td data-k="status">${chipStatus(n.status, pode.status() ? '' : 'ro')}</td>`;
+    if (k==='status') return `<td data-k="status">${chipStatus(n.status, pode.status() && !n.lote_id ? '' : 'ro')}</td>`;
     if (k==='rodopar') {
       const r = rodopar(n);
       const pend = aguardaManif(n);
@@ -901,7 +932,7 @@ function linhaHTML(n){
     if (k==='fornecedor_cod') return `<td>${n.fornecedor_cod ?? '<span class="cod-falta" title="CNPJ fora da Base de Fornecedores">s/ cad.</span>'}</td>`;
     const v = n[k];
     if (vit && VITAIS.includes(k) && (v==null || v==='')) cls.push('falta');
-    if (c.ed && pode.editar()) cls.push('ed');
+    if (c.ed && pode.editar() && !n.lote_id) cls.push('ed');
     return `<td data-k="${k}" class="${cls.join(' ')}" title="${esc(textoCelula(n,k))}">${esc(textoCelula(n,k))}</td>`;
   }).join('') + '</tr>';
 }
@@ -947,7 +978,7 @@ $('corpo').addEventListener('click', e => {
   const td = e.target.closest('td'); if (!td || td.classList.contains('editando')) return;
   const tr = td.closest('tr'); const n = notas.find(x => x.id == tr.dataset.id); if (!n) return;
   if (td.classList.contains('arq')) return abrirArquivo(n);
-  if (td.dataset.k==='status') { if (pode.status()) abrirStatus(n, td); return; }
+  if (td.dataset.k==='status') { if (n.lote_id) return toast('Nota de lote fechado — somente consulta'); if (pode.status()) abrirStatus(n, td); return; }
   if (td.dataset.k==='rodopar' && aguardaManif(n)) { navigator.clipboard?.writeText(n.rodopar_chave); return toast('Chave de acesso copiada'); }
   if (td.classList.contains('ed')) editarCelula(n, td);
 });
@@ -1477,6 +1508,79 @@ $('dExport').onclick = () => {
     'No painel': r.nota_id ? (r.nota_status || 'SEM STATUS') : 'NÃO ESTÁ NO PAINEL', 'Valor no painel': r.nota_valor!=null ? Number(r.nota_valor) : null, 'Diferença': difDia(r) || null })), { cellDates:true, dateNF:'dd/mm/yyyy' });
   const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Rodopar do dia');
   XLSX.writeFile(wb, `Rodopar_${$('dDia').value}.xlsx`);
+};
+
+/* =====================================================================
+   LOTES
+   ===================================================================== */
+let lotes = [];
+const MESES_C = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
+async function carregarLotes(){
+  const { data } = await sb.from('nf_lotes').select('*').is('reaberto_em', null).order('de', {ascending:false});
+  lotes = data || [];
+  const atual = $('selLote').value;
+  $('selLote').innerHTML = `<option value="">Notas abertas</option>` + lotes.map(l => `<option value="${l.id}">📦 Lote ${esc(l.nome)} (${(l.qtd||0).toLocaleString('pt-BR')})</option>`).join('') + `<option value="todas">Todas as notas</option>`;
+  if ([...$('selLote').options].some(o => o.value === atual)) $('selLote').value = atual;
+}
+$('selLote').onchange = () => { $('carregando').classList.remove('hide'); $('corpo').innerHTML = ''; carregarNotas(); };
+const isoD = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+function nomeLote(de, ate){
+  const a = new Date(de+'T12:00'), b = new Date(ate+'T12:00');
+  return a.getFullYear() === b.getFullYear() ? `${MESES_C[a.getMonth()]}–${MESES_C[b.getMonth()]}/${b.getFullYear()}` : `${MESES_C[a.getMonth()]}/${a.getFullYear()}–${MESES_C[b.getMonth()]}/${b.getFullYear()}`;
+}
+$('btnLotes').onclick = async () => {
+  await carregarLotes();
+  // sugestão: o bimestre seguinte ao último lote; sem lote, o bimestre da nota aberta mais antiga
+  let ini;
+  const ultimo = lotes.reduce((m,l) => !m || l.ate > m.ate ? l : m, null);
+  if (ultimo) { const d = new Date(ultimo.ate+'T12:00'); ini = new Date(d.getFullYear(), d.getMonth()+1, 1); }
+  else { const min = notas.map(n => n.data_emissao).filter(Boolean).sort()[0]; const d = min ? new Date(min+'T12:00') : new Date(); ini = new Date(d.getFullYear(), d.getMonth(), 1); }
+  const fim = new Date(ini.getFullYear(), ini.getMonth()+2, 0);
+  $('loDe').value = isoD(ini); $('loAte').value = isoD(fim); $('loNome').value = nomeLote(isoD(ini), isoD(fim));
+  $('loResumo').innerHTML = '';
+  desenharLotes();
+  $('mLotes').classList.remove('hide');
+};
+$('loFechar').onclick = () => $('mLotes').classList.add('hide');
+['loDe','loAte'].forEach(id => $(id).onchange = () => { if ($('loDe').value && $('loAte').value) $('loNome').value = nomeLote($('loDe').value, $('loAte').value); $('loResumo').innerHTML = ''; });
+function desenharLotes(){
+  $('loLista').innerHTML = lotes.length ? lotes.map(l => `<tr><td><b>${esc(l.nome)}</b></td><td>${dataBR(l.de)} a ${dataBR(l.ate)}</td><td>${(l.qtd||0).toLocaleString('pt-BR')}</td><td>${brl(l.valor)}</td>
+    <td>${dataHoraBR(l.fechado_em)}</td><td>${esc(l.fechado_por||'')}</td>
+    <td style="white-space:nowrap"><button class="btn sm" data-ver="${l.id}">Ver notas</button>${eu.perfil==='admin' ? ` <button class="btn sm bad" data-reabrir="${l.id}">Reabrir</button>` : ''}</td></tr>`).join('')
+    : `<tr><td colspan="7" style="color:var(--muted);padding:14px">Nenhum lote fechado ainda.</td></tr>`;
+  $('loLista').querySelectorAll('[data-ver]').forEach(b => b.onclick = () => { $('mLotes').classList.add('hide'); $('selLote').value = b.dataset.ver; $('selLote').onchange(); });
+  $('loLista').querySelectorAll('[data-reabrir]').forEach(b => b.onclick = async () => {
+    const l = lotes.find(x => x.id == b.dataset.reabrir);
+    if (!confirm(`Reabrir o lote ${l.nome}? As ${l.qtd} notas voltam para a grade e podem ser editadas.`)) return;
+    const { data, error } = await sb.rpc('nf_reabrir_lote', { p_id: l.id });
+    if (error) return toast(erroMsg(error), true);
+    toast(`Lote reaberto: ${data} nota(s) voltaram para a grade.`);
+    await carregarLotes(); desenharLotes(); carregarNotas();
+  });
+}
+$('loPrevia').onclick = async () => {
+  const de = $('loDe').value, ate = $('loAte').value;
+  if (!de || !ate) return toast('Informe o período', true);
+  $('loResumo').innerHTML = '<span style="color:var(--muted)">Calculando…</span>';
+  const { data: p, error } = await sb.rpc('nf_lote_previa', { p_de: de, p_ate: ate });
+  if (error) { $('loResumo').innerHTML = ''; return toast(erroMsg(error), true); }
+  const pend = Object.entries(p.pendentes_por_status || {}).sort((a,b) => b[1]-a[1]);
+  $('loResumo').innerHTML = `<div style="display:flex;gap:10px;flex-wrap:wrap;margin:6px 0 10px">
+      <div style="background:#f1f3f4;border-radius:8px;padding:8px 14px"><div style="font-size:11px;color:#5f6368">NOTAS NO PERÍODO</div><div style="font-size:20px;font-weight:600">${p.total.toLocaleString('pt-BR')}</div></div>
+      <div style="background:#e6f4ea;border-radius:8px;padding:8px 14px"><div style="font-size:11px;color:#5f6368">VÃO PARA O LOTE</div><div style="font-size:20px;font-weight:600">${p.resolvidas.toLocaleString('pt-BR')}</div><div style="font-size:12px">${brl(p.valor_resolvidas)}</div></div>
+      <div style="background:${p.pendentes ? '#fef7e0' : '#f1f3f4'};border-radius:8px;padding:8px 14px"><div style="font-size:11px;color:#5f6368">FICAM NA GRADE (PENDENTES)</div><div style="font-size:20px;font-weight:600">${p.pendentes.toLocaleString('pt-BR')}</div></div></div>
+    ${pend.length ? `<div style="font-size:12.5px;margin-bottom:8px">Pendentes: ${pend.map(([s,c]) => `<b>${c}</b> ${esc(s)}`).join(' · ')} <button class="btn sm" id="loVerPend">ver na grade</button></div>` : ''}
+    <button class="btn pri" id="loConfirmar" ${p.resolvidas ? '' : 'disabled'}>Fechar lote “${esc($('loNome').value)}” com ${p.resolvidas.toLocaleString('pt-BR')} notas</button>`;
+  $('loVerPend') && ($('loVerPend').onclick = () => { $('mLotes').classList.add('hide'); $('selLote').value=''; filtros.data_emissao = { tipo:'data', de, ate, meses:null }; irPara('notas'); carregarNotas(); });
+  $('loConfirmar').onclick = async () => {
+    if (!confirm(`Fechar o lote ${$('loNome').value}?\n${p.resolvidas} notas saem da grade e ficam travadas (só o admin reabre).`)) return;
+    $('loConfirmar').disabled = true;
+    const { error } = await sb.rpc('nf_fechar_lote', { p_nome: $('loNome').value.trim() || nomeLote(de, ate), p_de: de, p_ate: ate });
+    if (error) { $('loConfirmar').disabled = false; return toast(erroMsg(error), true); }
+    toast('Lote fechado.');
+    $('loResumo').innerHTML = '';
+    await carregarLotes(); desenharLotes(); carregarNotas();
+  };
 };
 
 /* =====================================================================
