@@ -223,6 +223,7 @@
   <!-- CONFERÊNCIAS -->
   <section id="abaConf" class="pagina hide">
     <div class="linha" id="confBotoes">
+      <button class="btn" data-c="dia">Rodopar do dia</button>
       <button class="btn" data-c="qive">Qive sem lançamento <b id="cQive"></b></button>
       <button class="btn" data-c="rodopar">OK sem Rodopar <b id="cRod"></b></button>
       <button class="btn" data-c="cancel">Canceladas no Qive <b id="cCan"></b></button>
@@ -241,6 +242,19 @@
       </div>
       <div class="tab-simples"><table><thead id="cHead"></thead><tbody id="cBody"></tbody></table></div>
       <div class="linha" style="justify-content:space-between;margin:8px 0 0;color:var(--muted);font-size:12px"><span id="cContagem"></span><span id="cSoma"></span></div>
+    </div>
+    <div id="confDia" class="secao hide">
+      <p class="sub">Tudo o que foi lançado no Rodopar no dia escolhido, conferido contra o painel pelo número da nota + código do fornecedor. Importe antes o relatório de lançamentos do Rodopar em <b>Importar dados</b>.</p>
+      <div class="linha">
+        <label>Lançadas no Rodopar em<input type="date" id="dDia"></label>
+        <button class="btn sm" id="dAnt">◀ dia anterior</button><button class="btn sm" id="dProx">próximo dia ▶</button>
+        <label style="flex:1;min-width:180px">Mostrar<select id="dMostrar">
+          <option value="">Todos os lançamentos</option><option value="fora">Só os que não estão no painel</option>
+          <option value="valor">Só com valor diferente</option><option value="status">Só os que não estão OK no painel</option></select></label>
+        <button class="btn" id="dExport">Exportar Excel</button>
+      </div>
+      <div class="linha" id="dResumo" style="gap:10px"></div>
+      <div class="tab-simples"><table><thead><tr><th>Documento</th><th>Fornecedor (Rodopar)</th><th>Valor Rodopar</th><th>Lançado por</th><th>No painel</th><th>Valor no painel</th><th>Diferença</th></tr></thead><tbody id="dBody"></tbody></table></div>
     </div>
     <div id="confImportar" class="secao hide">
       <h2>Importar dados</h2>
@@ -1038,7 +1052,7 @@ async function abrirArquivo(n){
 /* =====================================================================
    CONFERÊNCIAS
    ===================================================================== */
-let confAba = 'qive', confDados = [], confIniciado = false;
+let confAba = 'dia', confDados = [], confIniciado = false;
 const CONF = {
   qive: 'Documentos emitidos contra a TSA que estão no Qive e ainda não estão no painel (cancelados ficam de fora). Marque e clique em "Criar selecionadas" — elas entram sem status.',
   rodopar: 'Notas com status OK que ainda não aparecem no relatório do Rodopar (número da nota + código do fornecedor). Notas "sem cadastro" só batem depois que o fornecedor estiver na base.',
@@ -1054,7 +1068,9 @@ function irConf(c){
   if (c==='importar' && !pode.cadastros()) c = 'qive';
   confAba = c;
   document.querySelectorAll('#confBotoes [data-c]').forEach(b => b.classList.toggle('pri', b.dataset.c===c));
-  $('confLista').classList.toggle('hide', c==='importar');
+  $('confLista').classList.toggle('hide', c==='importar' || c==='dia');
+  $('confDia').classList.toggle('hide', c!=='dia');
+  if (c==='dia') { atualizacaoDados(); return carregarDia(); }
   $('confImportar').classList.toggle('hide', c!=='importar');
   atualizacaoDados();
   if (c==='importar') return;
@@ -1190,6 +1206,50 @@ async function importarSelecionadas(){
   $('impGo').disabled = false;
   contarConferencias(); atualizacaoDados(); carregarNotas();
 }
+
+/* ---------- conferência diária do Rodopar */
+let diaDados = [];
+function diaUtilAnterior(d){ const x = new Date(d); do { x.setDate(x.getDate()-1); } while ([0,6].includes(x.getDay())); return x; }
+const isoLocal = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+$('dDia').value = isoLocal(diaUtilAnterior(new Date()));
+$('dDia').onchange = () => carregarDia();
+$('dMostrar').onchange = () => desenharDia();
+$('dAnt').onclick = () => { const d = new Date($('dDia').value+'T12:00'); d.setDate(d.getDate()-1); $('dDia').value = isoLocal(d); carregarDia(); };
+$('dProx').onclick = () => { const d = new Date($('dDia').value+'T12:00'); d.setDate(d.getDate()+1); $('dDia').value = isoLocal(d); carregarDia(); };
+async function carregarDia(){
+  if (!$('dDia').value) return;
+  const { data, error } = await sb.from('nf_rodopar_v').select('*').eq('data_lancamento', $('dDia').value).order('fornecedor_nome');
+  if (error) return toast(erroMsg(error), true);
+  diaDados = data; desenharDia();
+}
+const difDia = r => r.nota_id && r.valor!=null && r.nota_valor!=null ? Math.round((Number(r.valor) - Number(r.nota_valor))*100)/100 : 0;
+function desenharDia(){
+  const total = diaDados.length, fora = diaDados.filter(r => !r.nota_id).length, dif = diaDados.filter(r => difDia(r)!==0).length;
+  const naoOk = diaDados.filter(r => r.nota_id && r.nota_status!=='OK').length;
+  const card = (t, n, cor) => `<div style="background:${cor};border-radius:8px;padding:8px 14px"><div style="font-size:11px;text-transform:uppercase;color:#5f6368">${t}</div><div style="font-size:20px;font-weight:600">${n}</div></div>`;
+  $('dResumo').innerHTML = total
+    ? card('Lançadas no dia', total, '#f1f3f4') + card('Conferem com o painel', total - fora - dif, '#e6f4ea') + card('Não estão no painel', fora, fora ? '#fce8e6' : '#f1f3f4')
+      + card('Valor diferente', dif, dif ? '#fef7e0' : '#f1f3f4') + card('No painel sem status OK', naoOk, naoOk ? '#fef7e0' : '#f1f3f4')
+      + `<div style="align-self:center;color:var(--muted)">Total lançado: <b>${brl(diaDados.reduce((s,r)=>s+Number(r.valor||0),0))}</b></div>`
+    : `<div style="color:var(--muted)">Nenhum lançamento do Rodopar importado para ${dataBR($('dDia').value)}. Importe o relatório de lançamentos desse dia em <b>Importar dados</b>.</div>`;
+  const m = $('dMostrar').value;
+  const lista = diaDados.filter(r => !m || (m==='fora' && !r.nota_id) || (m==='valor' && difDia(r)!==0) || (m==='status' && r.nota_id && r.nota_status!=='OK'));
+  $('dBody').innerHTML = lista.map((r,i) => {
+    const d = difDia(r);
+    return `<tr class="${r.nota_id?'cl':''}" data-doc="${esc(r.documento)}"><td>${esc(r.documento)}</td><td class="txt">${esc(r.fornecedor_cod)} · ${esc(r.fornecedor_nome||'')}</td><td>${brl(r.valor)}</td><td>${esc(r.usuario||'')}</td>
+      <td>${r.nota_id ? chipStatus(r.nota_status,'ro') : '<b style="color:var(--bad)">não está no painel</b>'}</td><td>${r.nota_id ? brl(r.nota_valor) : ''}</td>
+      <td style="${d?'color:var(--bad);font-weight:600':''}">${d ? brl(d) : (r.nota_id ? '✓' : '')}</td></tr>`;
+  }).join('') || (total ? `<tr><td colspan="7" style="padding:24px;text-align:center;color:var(--muted)">Nada nesse filtro.</td></tr>` : '');
+  $('dBody').querySelectorAll('tr.cl').forEach(tr => tr.onclick = () => { irPara('notas'); $('busca').value = tr.dataset.doc; aplicar(); });
+}
+$('dExport').onclick = () => {
+  if (!diaDados.length) return toast('Nada para exportar', true);
+  const ws = XLSX.utils.json_to_sheet(diaDados.map(r => ({ 'Documento': r.documento, 'COD. Fornecedor': r.fornecedor_cod, 'Fornecedor': r.fornecedor_nome,
+    'Valor Rodopar': r.valor!=null ? Number(r.valor) : null, 'Lançado por': r.usuario, 'Lançado em': r.data_lancamento ? new Date(r.data_lancamento+'T12:00') : null,
+    'No painel': r.nota_id ? (r.nota_status || 'SEM STATUS') : 'NÃO ESTÁ NO PAINEL', 'Valor no painel': r.nota_valor!=null ? Number(r.nota_valor) : null, 'Diferença': difDia(r) || null })), { cellDates:true, dateNF:'dd/mm/yyyy' });
+  const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Rodopar do dia');
+  XLSX.writeFile(wb, `Rodopar_${$('dDia').value}.xlsx`);
+};
 
 /* =====================================================================
    CADASTROS
