@@ -62,15 +62,16 @@
 
   /* grade */
   .grade-wrap{flex:1;overflow:auto;position:relative;background:#fff}
-  table.grade{border-collapse:separate;border-spacing:0;min-width:100%;table-layout:fixed}
-  .grade th{position:sticky;top:0;z-index:3;background:var(--roxo);color:#fff;font-weight:600;font-size:12px;height:32px;padding:0 6px;
+  table.grade{border-collapse:separate;border-spacing:0;width:100%;min-width:1180px;table-layout:fixed}
+  .grade th{position:sticky;top:0;z-index:3;background:var(--roxo);color:#fff;font-weight:600;font-size:11.5px;height:30px;padding:0 3px;
             border-right:1px solid rgba(255,255,255,.18);text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;user-select:none}
   .grade th .th{display:flex;align-items:center;justify-content:center;gap:4px}
   .grade th .tt{overflow:hidden;text-overflow:ellipsis;cursor:pointer}
-  .grade th .fil{background:none;border:0;color:#d9c9f1;cursor:pointer;padding:2px 3px;border-radius:4px;font-size:12px;line-height:1}
+  .grade th .fil{background:none;border:0;color:#d9c9f1;cursor:pointer;padding:1px 2px;border-radius:4px;font-size:11px;line-height:1;flex:none}
+  .grade th .th{gap:2px;overflow:hidden}
   .grade th .fil:hover,.grade th .fil.on{background:rgba(255,255,255,.2);color:#fff}
   .grade th .ord{font-size:10px;color:#fff}
-  .grade td{height:30px;padding:0 6px;border-bottom:1px solid var(--cell);border-right:1px solid #eceef1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center;cursor:default}
+  .grade td{height:28px;padding:0 4px;font-size:12px;border-bottom:1px solid var(--cell);border-right:1px solid #eceef1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center;cursor:default}
   .grade td.esq{text-align:left}
   .grade th:first-child{position:sticky;left:0;z-index:4}
   .grade td:first-child{position:sticky;left:0;z-index:2;background:#fff;font-weight:500;box-shadow:1px 0 0 var(--cell)}
@@ -87,13 +88,14 @@
   .grade td.arq{cursor:pointer;font-size:15px}
   .grade td.arq:hover{background:var(--roxo-claro)}
   .sem{color:#b0b3b8}
-  .grade td.rchave{font-family:ui-monospace,Consolas,monospace;font-size:11.5px;cursor:copy}
+  .grade td.rchave{font-family:ui-monospace,Consolas,monospace;font-size:11px;cursor:copy}
   .okc{color:var(--ok)}.difc{color:var(--bad)}
   .na{color:#9aa0a6}
   .cod-falta{color:var(--bad);font-size:11px}
 
-  .st{display:inline-flex;align-items:center;justify-content:space-between;gap:6px;min-width:118px;border-radius:12px;padding:2px 8px 2px 11px;font-size:11.5px;font-weight:600;border:0;cursor:pointer;letter-spacing:.01em}
-  .st::after{content:"▾";font-size:10px;opacity:.75}
+  .st{display:inline-flex;align-items:center;justify-content:space-between;gap:4px;min-width:0;max-width:100%;overflow:hidden;white-space:nowrap;border-radius:12px;padding:2px 7px 2px 9px;font-size:10.5px;font-weight:600;border:0;cursor:pointer;letter-spacing:.01em}
+  .st::after{content:"▾";font-size:9px;opacity:.75}
+  .grade td[data-k=status] .st{width:100%}
   .st.ro{cursor:default}.st.ro::after{content:""}
   .st.vazio{background:#fff;color:#80868b;border:1px dashed #b0b3b8;font-weight:500}
 
@@ -602,22 +604,22 @@ const VITAIS = ['numero','tipo','codigo_tsa','centro_custo','departamento','cnpj
 
 // colunas da grade (mesma ordem da planilha)
 const COLS = [
-  { k:'numero',                t:'NF',                        w:92,  ed:'num' },
-  { k:'tipo',                  t:'Tipo de Nota',              w:80,  ed:'lista', op:()=>opcoes.tipo_nota, filtro:'lista' },
-  { k:'codigo_tsa',            t:'TSA',                       w:54,  ed:'lista', op:()=>codigosTsa(), filtro:'lista' },
-  { k:'centro_custo',          t:'Centro de Custo',           w:110, ed:'lista', op:()=>opcoes.centro_custo, filtro:'lista' },
-  { k:'departamento',          t:'Departamento',              w:124, ed:'lista', op:()=>deptosPermitidos(), filtro:'lista' },
-  { k:'cnpj_emitente',         t:'CNPJ do Fornecedor',        w:128, ed:'num' },
-  { k:'fornecedor_cod',        t:'COD.',                      w:64 },
-  { k:'razao_social_emitente', t:'Razão Social Fornecedor',   w:220, ed:'texto', esq:true },
-  { k:'data_emissao',          t:'Data de Emissão',           w:96, ed:'data' },
-  { k:'valor',                 t:'Valor da NF',               w:104, ed:'valor', dir:true },
-  { k:'possui_pedido',         t:'Possui Pedido de Compra',   w:110, ed:'lista', op:()=>opcoes.pedido, filtro:'lista' },
-  { k:'data_vencimento',       t:'Vencimento',                w:92, ed:'data' },
-  { k:'status',                t:'Status',                    w:150, ed:'status', filtro:'lista' },
-  { k:'observacao',            t:'Observação',                w:130, ed:'texto', esq:true },
-  { k:'rodopar',               t:'RODOPAR',                   w:330, filtro:'lista' },
-  { k:'arquivo',               t:'📄',                        w:40 },
+  { k:'numero',                t:'NF',              tl:'NF',                         p:6,   ed:'num' },
+  { k:'tipo',                  t:'Tipo',            tl:'Tipo de Nota',               p:4.2, ed:'lista', op:()=>opcoes.tipo_nota, filtro:'lista' },
+  { k:'codigo_tsa',            t:'TSA',             tl:'TSA',                        p:3.6, ed:'lista', op:()=>codigosTsa(), filtro:'lista' },
+  { k:'centro_custo',          t:'C. Custo',        tl:'Centro de Custo',            p:6.4, ed:'lista', op:()=>opcoes.centro_custo, filtro:'lista' },
+  { k:'departamento',          t:'Departamento',    tl:'Departamento',               p:8.4, ed:'lista', op:()=>deptosPermitidos(), filtro:'lista' },
+  { k:'cnpj_emitente',         t:'CNPJ',            tl:'CNPJ do Fornecedor',         p:8, ed:'num' },
+  { k:'fornecedor_cod',        t:'COD.',            tl:'COD.',                       p:4 },
+  { k:'razao_social_emitente', t:'Razão Social',    tl:'Razão Social Fornecedor',    p:12.4, ed:'texto', esq:true },
+  { k:'data_emissao',          t:'Emissão',         tl:'Data de Emissão',            p:6,   ed:'data' },
+  { k:'valor',                 t:'Valor',           tl:'Valor da NF',                p:7,   ed:'valor', dir:true },
+  { k:'possui_pedido',         t:'Pedido',          tl:'Possui Pedido de Compra',    p:5.6, ed:'lista', op:()=>opcoes.pedido, filtro:'lista' },
+  { k:'data_vencimento',       t:'Venc.',           tl:'Data de Vencimento',         p:5.6, ed:'data' },
+  { k:'status',                t:'Status',          tl:'Status',                     p:8.4, ed:'status', filtro:'lista' },
+  { k:'observacao',            t:'Obs.',            tl:'Observação',                 p:5,   ed:'texto', esq:true },
+  { k:'rodopar',               t:'Rodopar',         tl:'RODOPAR (chave de acesso enquanto aguarda manifestação)', p:8, filtro:'lista' },
+  { k:'arquivo',               t:'📄',              tl:'Arquivo da nota',            p:1.8 },
 ];
 
 let eu = null, aba = 'notas';
@@ -739,9 +741,9 @@ async function carregarNotas(){
 }
 
 function montarCabecalho(){
-  $('cols').innerHTML = COLS.map(c => `<col style="width:${c.w}px">`).join('');
+  $('cols').innerHTML = COLS.map(c => `<col style="width:${c.p}%">`).join('');
   $('cab').innerHTML = COLS.map(c => c.k==='arquivo' ? `<th title="Arquivo da nota">📄</th>` :
-    `<th data-k="${c.k}"><div class="th"><span class="tt" title="Ordenar">${esc(c.t)}</span><span class="ord"></span><button class="fil" title="Filtrar">☰</button></div></th>`).join('');
+    `<th data-k="${c.k}" title="${esc(c.tl)} — clique no nome para ordenar"><div class="th"><span class="tt">${esc(c.t)}</span><span class="ord"></span><button class="fil" title="Filtrar">☰</button></div></th>`).join('');
   $('cab').querySelectorAll('th[data-k]').forEach(th => {
     th.querySelector('.tt').onclick = () => { const k = th.dataset.k; ordem = { k, dir: ordem.k===k ? -ordem.dir : 1 }; aplicar(); };
     th.querySelector('.fil').onclick = e => { e.stopPropagation(); abrirFiltro(th.dataset.k, th); };
@@ -818,9 +820,10 @@ function linhaHTML(n){
       const confere = pend && n.chave_acesso ? (n.rodopar_chave === n.chave_acesso ? ' ✓' : ' ≠') : '';
       const dica = n.rodopar_lancado ? 'Lançada no Rodopar em ' + dataBR(n.rodopar_lancado_em) + ' por ' + (n.rodopar_usuario||'')
         + (n.manifestada_em ? ' · manifestação feita em ' + dataBR(n.manifestada_em) : (pend ? ' · aguardando manifestação — clique para copiar a chave' : '')) : '';
-      return `<td class="${r==='#N/A'?'na':''} ${pend?'rchave':''}" data-k="rodopar" title="${esc(dica)}">${esc(r)}${confere ? `<b class="${confere.trim()==='✓'?'okc':'difc'}">${confere}</b>` : ''}</td>`;
+      const mostrar = pend ? r.slice(0,4) + '…' + r.slice(-9) : r;
+      return `<td class="${r==='#N/A'?'na':''} ${pend?'rchave':''}" data-k="rodopar" title="${esc((pend ? r + ' — ' : '') + dica)}">${esc(mostrar)}${confere ? `<b class="${confere.trim()==='✓'?'okc':'difc'}">${confere}</b>` : ''}</td>`;
     }
-    if (k==='fornecedor_cod') return `<td>${n.fornecedor_cod ?? '<span class="cod-falta" title="CNPJ fora da Base de Fornecedores">sem cadastro</span>'}</td>`;
+    if (k==='fornecedor_cod') return `<td>${n.fornecedor_cod ?? '<span class="cod-falta" title="CNPJ fora da Base de Fornecedores">s/ cad.</span>'}</td>`;
     const v = n[k];
     if (vit && VITAIS.includes(k) && (v==null || v==='')) cls.push('falta');
     if (c.ed && pode.editar()) cls.push('ed');
