@@ -269,6 +269,7 @@
     <div id="confImportar" class="secao hide">
       <h2>Importar dados</h2>
       <p class="sub">Envie as exportações do <b>Qive/Arquivei</b> (NF-e e NFS-e), o relatório <b>Relação NF Fornecedores por Período</b> e o <b>Parceiros Comerciais</b> do Rodopar (cadastro de fornecedores), ou a planilha geral antiga. Cada aba é reconhecida pelo cabeçalho. Importar o mesmo arquivo de novo não duplica nada; notas que já estão no painel não são alteradas.</p>
+      <div id="ultForn" class="aviso" style="background:#efe8f8;color:#3b1d63;margin-bottom:10px"></div>
       <div class="linha"><input type="file" id="impArq" accept=".xlsx,.xls,.csv" style="max-width:360px"><button class="btn" id="impLer">Ler arquivo</button></div>
       <div id="impAchados"></div>
       <div id="impLog" style="margin-top:10px;font-size:12.5px;color:var(--muted)"></div>
@@ -318,6 +319,7 @@
       <h2>Base de fornecedores</h2>
       <p class="sub">Para atualizar, exporte do Rodopar o relatório <b>Parceiros Comerciais</b> e importe em Conferências › Importar dados (também aceita a aba "Base de Fornecedores" da planilha antiga). Entram só código, razão social e CNPJ; fornecedores estrangeiros/ISENTO, sem CNPJ, são ignorados.</p>
       <span id="fornTotal" style="color:var(--muted)"></span>
+      <div id="ultForn2" class="aviso" style="background:#efe8f8;color:#3b1d63;margin-top:10px"></div>
     </div>
   </section>
 </div>
@@ -582,7 +584,18 @@ const Leitor = (() => {
           const o = CONV[tipo](r, cols);
           if (o) mapa.set(CHAVE[tipo](o), o); // repetido: fica a última linha
         }
-        achados.push({ aba, tipo, nome: t.nome, registros: [...mapa.values()] });
+        const achado = { aba, tipo, nome: t.nome, registros: [...mapa.values()] };
+        if (tipo === 'forn_rodopar') {
+          // maior código do arquivo, mesmo de parceiros sem CNPJ (que não entram na base)
+          let max = null;
+          for (const r of linhas.slice(cab.h + 1)) {
+            const cod = parseInt(String(r[cab.cols.cod] ?? '').replace(/\D/g, ''));
+            if (!isNaN(cod) && /^\s*[\d.]+\s*$/.test(String(r[cab.cols.cod] ?? '')) && (!max || cod > max.cod)) max = { cod, nome: String(r[cab.cols.razao] ?? '').trim() };
+          }
+          achado.ultimo = max;
+          achado.ignorados = linhas.slice(cab.h + 1).filter(r => /^\s*[\d.]+\s*$/.test(String(r[cab.cols.cod] ?? ''))).length - achado.registros.length;
+        }
+        achados.push(achado);
         break;
       }
     }
@@ -1293,7 +1306,16 @@ async function contarConferencias(){
   $('bQive').textContent = a.count ?? 0;
   contarManif();
 }
+async function mostrarUltimoFornecedor(){
+  const { data } = await sb.from('nf_parametros').select('*').eq('chave','forn_rodopar_ultimo').maybeSingle();
+  const v = data?.valor;
+  const html = v?.cod
+    ? `🏷 <b>Último fornecedor importado do Rodopar:</b> código <b>${v.cod}</b> — ${esc(v.nome||'')} (em ${dataHoraBR(data.atualizado_em)}).<br>Na próxima exportação do <b>Parceiros Comerciais</b>, puxe <b>a partir do código ${v.cod + 1}</b>.`
+    : '🏷 Nenhum cadastro de fornecedores do Rodopar importado ainda.';
+  ['ultForn','ultForn2'].forEach(id => { if ($(id)) $(id).innerHTML = html; });
+}
 async function atualizacaoDados(){
+  mostrarUltimoFornecedor();
   const [q, r] = await Promise.all([
     sb.from('nf_qive').select('importado_em').order('importado_em', {ascending:false}).limit(1),
     sb.from('nf_rodopar').select('importado_em').order('importado_em', {ascending:false}).limit(1),
@@ -1331,7 +1353,7 @@ $('impLer').onclick = async () => {
     $('impLog').textContent = '';
     $('impAchados').innerHTML = `<div class="tab-simples"><table><thead><tr><th></th><th>Aba</th><th>Reconhecida como</th><th>Registros</th></tr></thead><tbody>
       ${impAchados.map((a,i) => { const antigo = a.tipo==='rodopar' && a.registros.every(r => !r.tipo_documento);
-        return `<tr><td><input type="checkbox" data-imp="${i}" ${antigo ? '' : 'checked'} style="width:auto"></td><td>${esc(a.aba)}</td><td>${esc(a.nome)}${antigo ? ' <span class="orig">aba antiga da planilha — use o relatório do Rodopar</span>' : ''}</td><td>${a.registros.length.toLocaleString('pt-BR')}</td></tr>`; }).join('')}
+        return `<tr><td><input type="checkbox" data-imp="${i}" ${antigo ? '' : 'checked'} style="width:auto"></td><td>${esc(a.aba)}</td><td>${esc(a.nome)}${antigo ? ' <span class="orig">aba antiga da planilha — use o relatório do Rodopar</span>' : ''}${a.ultimo ? ` <span class="orig">até o código ${a.ultimo.cod} · ${a.ignorados} sem CNPJ (estrangeiros/ISENTO) ficam de fora</span>` : ''}</td><td>${a.registros.length.toLocaleString('pt-BR')}</td></tr>`; }).join('')}
       </tbody></table></div><div style="margin-top:10px"><button class="btn pri" id="impGo">Importar selecionadas</button></div>`;
     $('impGo').onclick = importarSelecionadas;
   } catch(e) { $('impLog').textContent = ''; toast(erroMsg(e), true); }
@@ -1356,6 +1378,14 @@ async function importarSelecionadas(){
     if (sel.some(a => a.tipo==='rodopar')) {
       const { count } = await sb.from('nf_manifestacao_pendente').select('chave_acesso', { count:'exact', head:true });
       if (count) log.push(`🔑 ${count.toLocaleString('pt-BR')} chave(s) aguardando manifestação — botão "Chaves para manifestação" na aba Notas`);
+    }
+    const fr = sel.find(a => a.tipo==='forn_rodopar' && a.ultimo);
+    if (fr) {
+      const { data: atual } = await sb.from('nf_parametros').select('valor').eq('chave','forn_rodopar_ultimo').maybeSingle();
+      if (!atual?.valor?.cod || fr.ultimo.cod > atual.valor.cod) {
+        await sb.from('nf_parametros').upsert({ chave:'forn_rodopar_ultimo', valor: { ...fr.ultimo, arquivo: $('impArq').files[0]?.name || null }, atualizado_em: new Date().toISOString(), atualizado_por: eu.email });
+      }
+      log.push(`🏷 Último fornecedor do arquivo: código ${fr.ultimo.cod} — ${fr.ultimo.nome}`);
     }
     const { data: n } = await sb.rpc('nf_preencher_fornecedores');
     if (n) log.push(`✓ ${n.toLocaleString('pt-BR')} nota(s) completadas com o código do fornecedor`);
@@ -1486,6 +1516,7 @@ async function carregarCadastros(){
   desenharFiliais(); desenharOpcoes();
   const { count } = await sb.from('nf_fornecedores').select('cnpj', { count:'exact', head:true });
   $('fornTotal').textContent = `${(count||0).toLocaleString('pt-BR')} fornecedores cadastrados.`;
+  mostrarUltimoFornecedor();
 }
 async function carregarUsuarios(){
   const { data } = await sb.from('nf_usuarios').select('*').order('nome');
