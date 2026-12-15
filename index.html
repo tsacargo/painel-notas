@@ -307,6 +307,7 @@
         <button class="btn sm" data-p="hoje">Hoje</button><button class="btn sm" data-p="semana">Últimos 7 dias</button>
         <button class="btn sm" data-p="mes">Este mês</button><button class="btn sm" data-p="mesant">Mês passado</button>
         <label style="flex-direction:row;align-items:center;gap:6px;margin-left:8px"><input type="checkbox" id="acSoPainel" checked style="width:auto"> Só notas que estão no painel</label>
+        <label style="flex-direction:row;align-items:center;gap:6px" title="WENDELSENA, AGATHAGOMES, CAMILATURRA e MYLENASILVA"><input type="checkbox" id="acSoEquipe" checked style="width:auto"> Só a equipe</label>
         <label>Mostrar<select id="acMedida"><option value="qtd">Quantidade</option><option value="valor">Valor (R$)</option></select></label>
         <button class="btn" id="acExport" style="margin-left:auto">Exportar Excel</button>
       </div>
@@ -2018,11 +2019,13 @@ let acDados = [];
     if (b.dataset.p==='mesant') { de = new Date(d.getFullYear(), d.getMonth()-1, 1); ate = new Date(d.getFullYear(), d.getMonth(), 0); }
     $('acDe').value = iso(de); $('acAte').value = iso(ate); carregarAcomp();
   });
-  ['acDe','acAte','acSoPainel'].forEach(id => $(id).onchange = carregarAcomp);
+  ['acDe','acAte','acSoPainel','acSoEquipe'].forEach(id => $(id).onchange = carregarAcomp);
   $('acMedida').onchange = desenharAcomp;
   ['stDe','stAte'].forEach(id => $(id).onchange = desenharStatus);
 })();
 
+// usuários do Rodopar considerados no acompanhamento
+const ACOMP_EQUIPE = ['WENDELSENA','AGATHAGOMES','CAMILATURRA','MYLENASILVA'];
 async function carregarAcomp(){
   $('acPivo').innerHTML = '<div class="vazio" style="padding:20px">Carregando…</div>'; $('acDetalhe').innerHTML = '';
   const todas = [];
@@ -2030,6 +2033,7 @@ async function carregarAcomp(){
     let q = sb.from('nf_rodopar_v').select('documento,fornecedor_cod,fornecedor_nome,tipo_documento,valor,data_lancamento,usuario,nota_id,nota_status,nota_fornecedor')
       .gte('data_lancamento', $('acDe').value).lte('data_lancamento', $('acAte').value).order('data_lancamento').range(de, de+999);
     if ($('acSoPainel').checked) q = q.not('nota_id', 'is', null);
+    if ($('acSoEquipe').checked) q = q.in('usuario', ACOMP_EQUIPE);
     const { data, error } = await q;
     if (error) { $('acPivo').innerHTML = ''; return toast(erroMsg(error), true); }
     todas.push(...data); if (data.length < 1000) break;
