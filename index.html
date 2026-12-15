@@ -272,7 +272,7 @@
       <div class="tab-simples"><table><thead><tr><th>Documento</th><th>Tipo</th><th>Fornecedor (Rodopar)</th><th>Valor Rodopar</th><th>Lançado por</th><th>No painel</th><th>Valor no painel</th><th>Diferença</th></tr></thead><tbody id="dBody"></tbody></table></div>
     </div>
     <div id="confPed" class="secao hide">
-      <p class="sub">Confronta o relatório <b>Listagem de Pedidos de Compra</b> do Rodopar com as notas do painel, pelo <b>nome do fornecedor + valor</b> (o relatório não traz CNPJ). Também acha somas: várias notas de um pedido, ou vários pedidos numa nota. Ao vincular, o número do pedido vai para a coluna <b>Nº Ped.</b> e o status muda conforme o pedido: <b>PENDENTE DE PEDIDO → APROVAÇÃO</b> se o pedido ainda aguarda aprovação (Cadastrado/Pendente), <b>→ LANÇAMENTO</b> se já foi liberado (Aprovado/Baixado). <b>Depois de vinculada (conferida), é automático:</b> quando um novo relatório mostrar o pedido Aprovado/Baixado, a nota em PENDENTE DE PEDIDO ou APROVAÇÃO passa sozinha para LANÇAMENTO. Reprovados e cancelados ficam de fora. Importe antes o relatório em <b>Importar dados</b>.</p>
+      <p class="sub">Confronta o relatório <b>Listagem de Pedidos de Compra</b> do Rodopar com as notas do painel, pelo <b>nome do fornecedor + valor</b> (o relatório não traz CNPJ). Também acha somas: várias notas de um pedido, ou vários pedidos numa nota. Ao vincular, o número do pedido vai para a coluna <b>Nº Ped.</b> e o status muda conforme o pedido: <b>PENDENTE DE PEDIDO → APROVAÇÃO</b> se o pedido ainda aguarda aprovação (Cadastrado/Pendente), <b>→ LANÇAMENTO</b> se já foi liberado (Aprovado/Baixado). <b>Ao importar o relatório de pedidos é automático:</b> as notas em PENDENTE DE PEDIDO localizadas nos pedidos (mesmo fornecedor e valor) são vinculadas e vão para APROVAÇÃO ou LANÇAMENTO; e as já vinculadas vão para LANÇAMENTO quando o pedido for aprovado. Aqui ficam só os casos para conferir. Reprovados e cancelados ficam de fora. Importe antes o relatório em <b>Importar dados</b>.</p>
       <div class="linha">
         <label>Pedidos de<input type="date" id="pDe"></label>
         <label>até<input type="date" id="pAte"></label>
@@ -1613,7 +1613,13 @@ async function importarSelecionadas(){
       const { count } = await sb.from('nf_manifestacao_pendente').select('chave_acesso', { count:'exact', head:true });
       if (count) log.push(`🔑 ${count.toLocaleString('pt-BR')} chave(s) aguardando manifestação — botão "Chaves para manifestação" na aba Notas`);
     }
-    if (sel.some(a => a.tipo==='pedidos')) log.push('🧾 Pedidos importados — notas já vinculadas a pedidos aprovados passaram para LANÇAMENTO. As demais: Conferências › Pedidos × Painel');
+    if (sel.some(a => a.tipo==='pedidos')) {
+      escreve('Procurando as notas em PENDENTE DE PEDIDO nos pedidos…');
+      const r = await autoVincularPedidos();
+      log.push(`🧾 PENDENTE DE PEDIDO: ${r.achadas} nota(s) localizadas nos pedidos e vinculadas` + (r.achadas ? ` → ${r.aprovacao} APROVAÇÃO · ${r.lancamento} LANÇAMENTO` : ''));
+      if (r.vinc) log.push(`🧾 Notas já vinculadas com pedido liberado agora: ${r.vinc} → LANÇAMENTO`);
+      if (r.restam) log.push(`   ${r.restam} nota(s) em PENDENTE DE PEDIDO sem pedido encontrado (veja Conferências › Pedidos × Painel › valor diferente / notas sem pedido)`);
+    }
     const fr = sel.find(a => a.tipo==='forn_rodopar' && a.ultimo);
     if (fr) {
       const { data: atual } = await sb.from('nf_parametros').select('valor').eq('chave','forn_rodopar_ultimo').maybeSingle();
@@ -1833,6 +1839,27 @@ async function gravarVinculos(grupos){
   }
   if (erro) toast(`${ok} nota(s) vinculadas; erro em outras: ${erroMsg(erro)}`, true); else toast(`${ok} nota(s) atualizadas.`);
   await carregarPed(); carregarNotas();
+}
+/** depois de importar pedidos: localiza as notas em PENDENTE DE PEDIDO e muda o status sozinho */
+async function autoVincularPedidos(){
+  const campos = 'id,numero,razao_social_emitente,valor,data_emissao,possui_pedido,pedido_numero,status,lote_id';
+  const [pend, vinc, peds] = await Promise.all([
+    todasLinhas(() => sb.from('nf_notas').select(campos).is('lote_id', null).eq('status','PENDENTE DE PEDIDO').is('pedido_numero', null).order('id')),
+    todasLinhas(() => sb.from('nf_notas').select('id,pedido_numero,status,valor,razao_social_emitente,numero').not('pedido_numero','is',null).order('id')),
+    todasLinhas(() => sb.from('nf_pedidos').select('pedido,fornecedor,valor,data_pedido,situacao,liberado').order('pedido')),
+  ]);
+  // notas já vinculadas entram só para "gastar" os pedidos delas
+  const res = Casador.casar(peds, [...vinc.map(n => ({ ...n, status:'—' })), ...pend]);
+  const pendIds = new Set(pend.map(n => n.id));
+  const grupos = res.sugestoes.filter(g => g.notas.every(n => pendIds.has(n.id)));
+  let achadas = 0, aprovacao = 0, lancamento = 0;
+  for (const g of grupos) for (const n of g.notas) {
+    const { data, error } = await sb.from('nf_notas').update({ pedido_numero: g.pedidos.map(p => p.pedido).join(', ') }).eq('id', n.id).select('status').single();
+    if (error) continue;
+    achadas++; if (data.status==='LANÇAMENTO') lancamento++; else if (data.status==='APROVAÇÃO') aprovacao++;
+  }
+  const { data: r2 } = await sb.rpc('nf_aplicar_status_pedidos');
+  return { achadas, aprovacao, lancamento, vinc: r2?.lancamento || 0, restam: pend.length - achadas };
 }
 async function vincularSelecionadas(){
   const sel = [...$('pBody').querySelectorAll('[data-sel]:checked')].map(c => pedLista[+c.dataset.sel]);
