@@ -201,8 +201,8 @@
     <h1>Controle de Notas Fiscais · TSA</h1>
     <nav id="nav">
       <button data-aba="notas" class="ativo">Notas</button>
-      <button data-aba="conferencias">Conferências <span class="badge" id="bQive">0</span></button>
-      <button data-aba="acomp">Acompanhamento</button>
+      <button data-aba="conferencias" id="navConf">Conferências <span class="badge" id="bQive">0</span></button>
+      <button data-aba="acomp" id="navAcomp">Acompanhamento</button>
       <button data-aba="cadastros" data-perm="cadastros">Cadastros</button>
     </nav>
     <div class="quem"><b id="uNome"></b> · <span id="uPerfil"></span><button id="sair">Sair</button></div>
@@ -330,7 +330,7 @@
     <div class="secao" id="secUsuarios">
       <h2>Usuários e perfis</h2>
       <p class="sub"><b>Admin</b>: tudo. <b>Financeiro</b>: tudo menos usuários. <b>Lançador</b>: envia PDFs e edita as notas. <b>Aprovador</b>: só muda o status e a observação. <b>Leitura</b>: só consulta. Lançador e aprovador podem ficar restritos a alguns departamentos.</p>
-      <div class="tab-simples" style="margin-bottom:10px"><table><thead><tr><th>Nome</th><th>E-mail</th><th>Perfil</th><th>Setor</th><th>Departamentos</th><th>Status</th><th>Ativo</th><th></th></tr></thead><tbody id="tUsuarios"></tbody></table></div>
+      <div class="tab-simples" style="margin-bottom:10px"><table><thead><tr><th>Nome</th><th>E-mail</th><th>Perfil</th><th>Setor</th><th>Departamentos</th><th>Status</th><th>Abas</th><th>Ativo</th><th></th></tr></thead><tbody id="tUsuarios"></tbody></table></div>
       <button class="btn pri" id="btnNovoUsuario">+ Novo usuário</button>
       <div id="formUsuario" class="hide" style="margin-top:14px;border-top:1px solid var(--line);padding-top:14px">
         <div class="grid2">
@@ -341,7 +341,11 @@
             <option value="financeiro">Financeiro</option><option value="leitura">Leitura</option><option value="admin">Admin</option></select></label>
           <label>Setor<input id="uSetor" placeholder="Ex.: Compras"></label>
           <label>Senha inicial / nova senha<input id="uSenha" placeholder="mín. 8 caracteres (vazio = não alterar)"></label>
-          <label style="flex-direction:row;align-items:center;gap:8px;margin-top:18px"><input type="checkbox" id="uAtivo" checked style="width:auto"> Ativo</label>
+          <div style="display:flex;gap:18px;align-items:center;margin-top:18px;flex-wrap:wrap">
+            <label style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" id="uAtivo" checked style="width:auto"> Ativo</label>
+            <label style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" id="uConf" checked style="width:auto"> Vê Conferências</label>
+            <label style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" id="uAcomp" checked style="width:auto"> Vê Acompanhamento</label>
+          </div>
           <div class="full"><div style="font-size:12px;color:var(--muted);margin-bottom:4px">Departamentos que pode ver (nenhum marcado = todos)</div><div class="deps" id="uDeps"></div></div>
           <div class="full"><div style="font-size:12px;color:var(--muted);margin-bottom:4px">Status que pode ver e usar (nenhum marcado = todos) — ex.: Compras só PENDENTE DE PEDIDO, VERIFICAR e CONTROLADORIA</div><div class="deps" id="uSts"></div></div>
         </div>
@@ -950,6 +954,9 @@ async function iniciar(){
   $('login').classList.add('hide'); $('app').classList.remove('hide');
   $('uNome').textContent = u.nome || u.email; $('uPerfil').textContent = PERFIS[u.perfil];
   document.querySelectorAll('[data-perm]').forEach(el => { if (!pode[el.dataset.perm]()) el.classList.add('hide'); });
+  // abas liberadas no cadastro do usuário (admin vê todas)
+  $('navConf').classList.toggle('hide', !veConferencias());
+  $('navAcomp').classList.toggle('hide', !(u.perfil==='admin' || u.ver_acompanhamento !== false));
   await carregarApoio();
   await carregarLotes();
   montarCabecalho();
@@ -1530,7 +1537,9 @@ async function criarDoQive(){
   $('cCriar').disabled = false;
   carregarConf(); contarConferencias(); carregarNotas();
 }
+function veConferencias(){ return eu?.perfil==='admin' || eu?.ver_conferencias !== false; }
 async function contarConferencias(){
+  if (!veConferencias()) return;
   const [a, b, c] = await Promise.all([
     sb.from('nf_qive_pendentes').select('id', {count:'exact', head:true}),
     sb.from('nf_notas_v').select('id', {count:'exact', head:true}).eq('status','OK').eq('rodopar_lancado', false).is('rodopar_manual_em', null),
@@ -2150,7 +2159,8 @@ async function carregarUsuarios(){
   const { data } = await sb.from('nf_usuarios').select('*').order('nome');
   $('tUsuarios').innerHTML = (data||[]).map(u => `<tr><td>${esc(u.nome)}</td><td>${esc(u.email)}</td><td>${PERFIS[u.perfil]}</td><td>${esc(u.setor)}</td>
     <td class="txt">${u.departamentos ? esc(u.departamentos.join(', ')) : '<span class="sem">todos</span>'}</td>
-    <td class="txt">${u.status_permitidos?.length ? esc(u.status_permitidos.join(', ')) : '<span class="sem">todos</span>'}</td><td>${u.ativo?'Sim':'<b style="color:var(--bad)">Não</b>'}</td>
+    <td class="txt">${u.status_permitidos?.length ? esc(u.status_permitidos.join(', ')) : '<span class="sem">todos</span>'}</td>
+    <td class="txt">${['Notas', u.ver_conferencias!==false && 'Conferências', u.ver_acompanhamento!==false && 'Acompanhamento'].filter(Boolean).join(', ')}</td><td>${u.ativo?'Sim':'<b style="color:var(--bad)">Não</b>'}</td>
     <td><button class="btn sm" data-e="${esc(u.email)}">Editar</button></td></tr>`).join('');
   $('tUsuarios').querySelectorAll('button').forEach(b => b.onclick = () => formUsuario(data.find(u => u.email===b.dataset.e)));
 }
@@ -2158,6 +2168,7 @@ function formUsuario(u){
   $('formUsuario').classList.remove('hide');
   $('uEmail').value = u?.email||''; $('uEmail').disabled = !!u; $('uNomeF').value = u?.nome||''; $('uPerfilF').value = u?.perfil||'lancador';
   $('uSetor').value = u?.setor||''; $('uSenha').value = ''; $('uAtivo').checked = u ? u.ativo : true;
+  $('uConf').checked = u ? u.ver_conferencias !== false : true; $('uAcomp').checked = u ? u.ver_acompanhamento !== false : true;
   $('uDeps').innerHTML = opcoes.departamento.map(d => `<label><input type="checkbox" value="${esc(d)}" ${u?.departamentos?.includes(d)?'checked':''}> ${esc(d)}</label>`).join('');
   $('uSts').innerHTML = ['SEM STATUS', ...STATUS.map(x => x[0])].map(st => `<label><input type="checkbox" value="${esc(st)}" ${u?.status_permitidos?.includes(st)?'checked':''}> ${esc(st)}</label>`).join('');
 }
@@ -2168,7 +2179,7 @@ $('uSalvar').onclick = async () => {
     const deps = [...$('uDeps').querySelectorAll('input:checked')].map(i => i.value);
     const sts = [...$('uSts').querySelectorAll('input:checked')].map(i => i.value);
     const r = await chamarFuncao('nf-usuarios', { acao:'salvar', email:$('uEmail').value, nome:$('uNomeF').value.trim(), perfil:$('uPerfilF').value,
-      setor:$('uSetor').value.trim(), departamentos: deps.length ? deps : null, status_permitidos: sts.length ? sts : null, ativo:$('uAtivo').checked, senha: $('uSenha').value || undefined });
+      setor:$('uSetor').value.trim(), departamentos: deps.length ? deps : null, status_permitidos: sts.length ? sts : null, ver_conferencias:$('uConf').checked, ver_acompanhamento:$('uAcomp').checked, ativo:$('uAtivo').checked, senha: $('uSenha').value || undefined });
     toast(r.loginCriado ? 'Usuário criado. Passe o e-mail e a senha inicial para a pessoa.' : 'Usuário salvo.');
     $('formUsuario').classList.add('hide'); carregarUsuarios();
   } catch(e) { toast(erroMsg(e), true); }
