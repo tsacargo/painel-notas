@@ -1732,10 +1732,13 @@ const pedTxt = p => `${p.pedido}`;
 // pedido liberado = aprovado/baixado no Rodopar; aguardando = cadastrado/pendente
 const pedLiberado = p => p.liberado==='S' || /^(APROVADO|BAIXADO)/i.test(p.situacao||'');
 const pedMorto = p => /REPROVADO|CANCELADO/i.test(p.situacao||'');
-function statusPeloPedido(n, pedidos){
+// ao vincular na mão, o status segue o pedido — menos nota já resolvida/encerrada
+const PED_MANTEM = ['OK','LANÇAMENTO','CANCELADA','CANCELAR','RECUSAR','DEVOLUÇÃO'];
+function statusPeloPedido(n, pedidos, aoVincular=false){
   const ps = pedidos.filter(p => p.valor!=null);
   if (!ps.length || ps.some(pedMorto)) return null;
   const lib = ps.every(pedLiberado);
+  if (aoVincular && !PED_MANTEM.includes(n.status)) { const novo = lib ? 'LANÇAMENTO' : 'APROVAÇÃO'; return novo === n.status ? null : novo; }
   if (n.status==='PENDENTE DE PEDIDO') return lib ? 'LANÇAMENTO' : 'APROVAÇÃO';
   if (n.status==='APROVAÇÃO' && lib) return 'LANÇAMENTO';
   return null;
@@ -1780,7 +1783,7 @@ function desenharPed(){
       <td>${s.tipo==='exato' ? '<span style="color:var(--ok,#137333);font-weight:600">mesmo valor</span>' : `<span style="color:#b06000;font-weight:600">soma (${s.notas.length} nota${s.notas.length>1?'s':''} × ${s.pedidos.length} pedido${s.pedidos.length>1?'s':''})</span>`}</td>
       <td class="txt">${esc(s.notas[0].razao_social_emitente)}</td><td>${s.notas.map(notaCurta).join('')}</td>
       <td class="txt">${esc(s.pedidos[0].fornecedor)}</td><td>${s.pedidos.length>4 ? s.pedidos.slice(0,3).map(pedCurto).join('') + `<div class="orig">+ ${s.pedidos.length-3} pedidos · total ${brl(s.pedidos.reduce((t,p)=>t+Number(p.valor),0))}</div>` : s.pedidos.map(pedCurto).join('')}</td>
-      <td>${s.notas.map(n => `<div>${setaStatus(n, statusPeloPedido(n, s.pedidos))}</div>`).join('')}</td></tr>`);
+      <td>${s.notas.map(n => `<div>${setaStatus(n, statusPeloPedido(n, s.pedidos, true))}</div>`).join('')}</td></tr>`);
   } else if (modo==='div') {
     pedLista = pedRes.divergentes.filter(d => casa(d.nota.razao_social_emitente, d.nota.numero, ...d.pedidos.map(p=>p.fornecedor), ...d.pedidos.map(pedTxt)));
     head = '<tr><th>Nota</th><th>Fornecedor (painel)</th><th>Valor da nota</th><th>Pedidos do mesmo fornecedor sem nota — clique para vincular</th></tr>';
@@ -1809,7 +1812,7 @@ function desenharPed(){
   $('pBody').querySelectorAll('tr.cl').forEach(tr => tr.onclick = () => { irPara('notas'); $('busca').value = tr.dataset.nf; aplicar(); });
   $('pBody').querySelectorAll('[data-div]').forEach(bt => bt.onclick = async () => {
     const d = pedLista[+bt.dataset.div], p = d.pedidos.find(x => String(x.pedido)===bt.dataset.ped);
-    const novo = statusPeloPedido(d.nota, [p]);
+    const novo = statusPeloPedido(d.nota, [p], true);
     if (!confirm(`Vincular a NF ${d.nota.numero} (${brl(d.nota.valor)}) ao pedido ${p.pedido} (${brl(p.valor)})?\nDiferença: ${brl(Number(d.nota.valor)-Number(p.valor))}` + (novo ? `\nStatus: ${d.nota.status} → ${novo}` : ''))) return;
     await gravarVinculos([{ notas:[d.nota], pedidos:[p] }]);
   });
@@ -1827,7 +1830,7 @@ async function gravarVinculos(grupos){
     const nums = g.pedidos.map(p => String(p.pedido));
     const atuais = String(n.pedido_numero||'').split(/[^\d]+/).filter(Boolean);
     const o = { pedido_numero: [...new Set([...atuais, ...nums])].join(', ') };
-    const novo = statusPeloPedido(n, g.pedidos); if (novo) o.status = novo;
+    const novo = statusPeloPedido(n, g.pedidos, true); if (novo) o.status = novo;
     upd.push([n.id, o]);
   }
   let ok = 0, erro = null;
@@ -1863,8 +1866,8 @@ async function vincularSelecionadas(){
   const sel = [...$('pBody').querySelectorAll('[data-sel]:checked')].map(c => pedLista[+c.dataset.sel]);
   if (!sel.length) return toast('Marque as sugestões que quer vincular', true);
   const qtd = sel.reduce((t,s)=>t+s.notas.length,0);
-  const mudam = sel.flatMap(s => s.notas.map(n => statusPeloPedido(n, s.pedidos))).filter(Boolean);
-  const txt = mudam.length ? `\n${mudam.filter(x=>x==='APROVAÇÃO').length} passam para APROVAÇÃO e ${mudam.filter(x=>x==='LANÇAMENTO').length} para LANÇAMENTO (as que estão em PENDENTE DE PEDIDO/APROVAÇÃO).` : '';
+  const mudam = sel.flatMap(s => s.notas.map(n => statusPeloPedido(n, s.pedidos, true))).filter(Boolean);
+  const txt = mudam.length ? `\n${mudam.filter(x=>x==='APROVAÇÃO').length} passam para APROVAÇÃO e ${mudam.filter(x=>x==='LANÇAMENTO').length} para LANÇAMENTO (OK, LANÇAMENTO e canceladas ficam como estão).` : '';
   if (!confirm(`Gravar o número do pedido em ${qtd} nota(s)?` + txt)) return;
   $('pVincular').disabled = true;
   await gravarVinculos(sel);
