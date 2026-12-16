@@ -348,6 +348,7 @@
           </div>
           <div class="full"><div style="font-size:12px;color:var(--muted);margin-bottom:4px">Departamentos que pode ver (nenhum marcado = todos)</div><div class="deps" id="uDeps"></div></div>
           <div class="full"><div style="font-size:12px;color:var(--muted);margin-bottom:4px">Status que pode ver e usar (nenhum marcado = todos) — ex.: Compras só PENDENTE DE PEDIDO, VERIFICAR e CONTROLADORIA</div><div class="deps" id="uSts"></div></div>
+          <div class="full"><div style="font-size:12px;color:var(--muted);margin-bottom:4px">Status para os quais pode mudar (nenhum marcado = os mesmos que vê) — pode incluir status que ele não vê; ex.: Compras manda para LANÇAMENTO e a nota some para ele</div><div class="deps" id="uDest"></div></div>
         </div>
         <div style="margin-top:12px;display:flex;gap:8px"><button class="btn pri" id="uSalvar">Salvar usuário</button><button class="btn" id="uCancelar">Cancelar</button></div>
         <p class="sub" style="margin-top:8px">Se o e-mail já tiver login em outro sistema da empresa, ele usa a mesma senha de lá.</p>
@@ -1064,6 +1065,8 @@ function aplicar(){
 
 // status que o usuário logado pode ver/usar (Cadastros › Usuários); admin vê todos
 function statusPermitido(s){ const l = eu?.status_permitidos; return eu?.perfil==='admin' || !l?.length || l.includes(s || 'SEM STATUS'); }
+// status para os quais o usuário pode mudar (vazio = os mesmos que vê)
+function statusDestino(s){ const l = eu?.status_destino; if (eu?.perfil==='admin' || !l?.length) return statusPermitido(s); return l.includes(s || 'SEM STATUS'); }
 function desenharChips(){
   const cont = {}; notas.forEach(n => cont[n.status ?? ''] = (cont[n.status ?? '']||0)+1);
   const LISTA = [['', '#ffffff', '#5f6368'], ...STATUS].filter(([s]) => statusPermitido(s));
@@ -1131,7 +1134,10 @@ function atualizarLinha(n){
 }
 async function recarregarLinha(id, destacar=false){
   const { data } = await sb.from('nf_notas_v').select('*').eq('id', id).maybeSingle();
-  if (!data) return;
+  if (!data) {   // a nota saiu da visão deste usuário (status/departamento): tira a linha
+    if (notas.some(x => x.id===id)) { notas = notas.filter(x => x.id!==id); visiveis = visiveis.filter(x => x.id!==id); $('corpo').querySelector(`tr[data-id="${id}"]`)?.remove(); desenharChips(); }
+    return;
+  }
   const nova = !notas.some(x => x.id===id);
   if (nova) { notas.unshift(data); if (passaFiltros(data)) { visiveis.unshift(data); $('corpo').insertAdjacentHTML('afterbegin', linhaHTML(data)); renderizadas++; } desenharChips(); }
   else atualizarLinha(data);
@@ -1223,14 +1229,18 @@ function posicionar(pop, ref){
 function abrirStatus(n, td){
   fecharPop();
   const pop = document.createElement('div'); pop.className = 'pop pop-status';
-  pop.innerHTML = STATUS.filter(([s]) => statusPermitido(s)).map(([s,b,f]) => `<button class="st ${s===n.status?'atual':''}" data-s="${esc(s)}" style="background:${b};color:${f}">${esc(s)}</button>`).join('')
-    + (n.status ? `<button class="st vazio" data-s="">tirar o status</button>` : '');
+  pop.innerHTML = STATUS.filter(([s]) => statusDestino(s)).map(([s,b,f]) => `<button class="st ${s===n.status?'atual':''}" data-s="${esc(s)}" style="background:${b};color:${f}">${esc(s)}</button>`).join('')
+    + (n.status && statusDestino(null) ? `<button class="st vazio" data-s="">tirar o status</button>` : '');
   pop.querySelectorAll('button').forEach(b => b.onclick = async () => {
     const s = b.dataset.s || null; fecharPop();
     if (s === n.status) return;
     const antes = n.status; n.status = s; atualizarLinha(n);
-    const { error } = await sb.from('nf_notas').update({ status: s }).eq('id', n.id);
+    const { error } = await sb.rpc('nf_mudar_status', { p_id: n.id, p_status: s });
     if (error) { n.status = antes; atualizarLinha(n); return toast(erroMsg(error), true); }
+    if (!statusPermitido(s)) {   // foi para um status que o usuário não vê: a linha some
+      notas = notas.filter(x => x.id !== n.id); $('corpo').querySelector(`tr[data-id="${n.id}"]`)?.remove();
+      toast(`NF ${n.numero} → ${s || 'sem status'}`);
+    }
     desenharChips();
   });
   posicionar(pop, td);
@@ -2159,7 +2169,7 @@ async function carregarUsuarios(){
   const { data } = await sb.from('nf_usuarios').select('*').order('nome');
   $('tUsuarios').innerHTML = (data||[]).map(u => `<tr><td>${esc(u.nome)}</td><td>${esc(u.email)}</td><td>${PERFIS[u.perfil]}</td><td>${esc(u.setor)}</td>
     <td class="txt">${u.departamentos ? esc(u.departamentos.join(', ')) : '<span class="sem">todos</span>'}</td>
-    <td class="txt">${u.status_permitidos?.length ? esc(u.status_permitidos.join(', ')) : '<span class="sem">todos</span>'}</td>
+    <td class="txt">${u.status_permitidos?.length ? esc(u.status_permitidos.join(', ')) : '<span class="sem">todos</span>'}${u.status_destino?.length ? `<div class="orig">muda para: ${esc(u.status_destino.join(', '))}</div>` : ''}</td>
     <td class="txt">${['Notas', u.ver_conferencias!==false && 'Conferências', u.ver_acompanhamento!==false && 'Acompanhamento'].filter(Boolean).join(', ')}</td><td>${u.ativo?'Sim':'<b style="color:var(--bad)">Não</b>'}</td>
     <td><button class="btn sm" data-e="${esc(u.email)}">Editar</button></td></tr>`).join('');
   $('tUsuarios').querySelectorAll('button').forEach(b => b.onclick = () => formUsuario(data.find(u => u.email===b.dataset.e)));
@@ -2171,6 +2181,7 @@ function formUsuario(u){
   $('uConf').checked = u ? u.ver_conferencias !== false : true; $('uAcomp').checked = u ? u.ver_acompanhamento !== false : true;
   $('uDeps').innerHTML = opcoes.departamento.map(d => `<label><input type="checkbox" value="${esc(d)}" ${u?.departamentos?.includes(d)?'checked':''}> ${esc(d)}</label>`).join('');
   $('uSts').innerHTML = ['SEM STATUS', ...STATUS.map(x => x[0])].map(st => `<label><input type="checkbox" value="${esc(st)}" ${u?.status_permitidos?.includes(st)?'checked':''}> ${esc(st)}</label>`).join('');
+  $('uDest').innerHTML = ['SEM STATUS', ...STATUS.map(x => x[0])].map(st => `<label><input type="checkbox" value="${esc(st)}" ${u?.status_destino?.includes(st)?'checked':''}> ${esc(st)}</label>`).join('');
 }
 $('btnNovoUsuario').onclick = () => formUsuario(null);
 $('uCancelar').onclick = () => $('formUsuario').classList.add('hide');
@@ -2178,8 +2189,9 @@ $('uSalvar').onclick = async () => {
   try {
     const deps = [...$('uDeps').querySelectorAll('input:checked')].map(i => i.value);
     const sts = [...$('uSts').querySelectorAll('input:checked')].map(i => i.value);
+    const dest = [...$('uDest').querySelectorAll('input:checked')].map(i => i.value);
     const r = await chamarFuncao('nf-usuarios', { acao:'salvar', email:$('uEmail').value, nome:$('uNomeF').value.trim(), perfil:$('uPerfilF').value,
-      setor:$('uSetor').value.trim(), departamentos: deps.length ? deps : null, status_permitidos: sts.length ? sts : null, ver_conferencias:$('uConf').checked, ver_acompanhamento:$('uAcomp').checked, ativo:$('uAtivo').checked, senha: $('uSenha').value || undefined });
+      setor:$('uSetor').value.trim(), departamentos: deps.length ? deps : null, status_permitidos: sts.length ? sts : null, status_destino: dest.length ? dest : null, ver_conferencias:$('uConf').checked, ver_acompanhamento:$('uAcomp').checked, ativo:$('uAtivo').checked, senha: $('uSenha').value || undefined });
     toast(r.loginCriado ? 'Usuário criado. Passe o e-mail e a senha inicial para a pessoa.' : 'Usuário salvo.');
     $('formUsuario').classList.add('hide'); carregarUsuarios();
   } catch(e) { toast(erroMsg(e), true); }
