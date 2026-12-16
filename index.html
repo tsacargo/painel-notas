@@ -330,7 +330,7 @@
     <div class="secao" id="secUsuarios">
       <h2>Usuários e perfis</h2>
       <p class="sub"><b>Admin</b>: tudo. <b>Financeiro</b>: tudo menos usuários. <b>Lançador</b>: envia PDFs e edita as notas. <b>Aprovador</b>: só muda o status e a observação. <b>Leitura</b>: só consulta. Lançador e aprovador podem ficar restritos a alguns departamentos.</p>
-      <div class="tab-simples" style="margin-bottom:10px"><table><thead><tr><th>Nome</th><th>E-mail</th><th>Perfil</th><th>Setor</th><th>Departamentos</th><th>Ativo</th><th></th></tr></thead><tbody id="tUsuarios"></tbody></table></div>
+      <div class="tab-simples" style="margin-bottom:10px"><table><thead><tr><th>Nome</th><th>E-mail</th><th>Perfil</th><th>Setor</th><th>Departamentos</th><th>Status</th><th>Ativo</th><th></th></tr></thead><tbody id="tUsuarios"></tbody></table></div>
       <button class="btn pri" id="btnNovoUsuario">+ Novo usuário</button>
       <div id="formUsuario" class="hide" style="margin-top:14px;border-top:1px solid var(--line);padding-top:14px">
         <div class="grid2">
@@ -343,6 +343,7 @@
           <label>Senha inicial / nova senha<input id="uSenha" placeholder="mín. 8 caracteres (vazio = não alterar)"></label>
           <label style="flex-direction:row;align-items:center;gap:8px;margin-top:18px"><input type="checkbox" id="uAtivo" checked style="width:auto"> Ativo</label>
           <div class="full"><div style="font-size:12px;color:var(--muted);margin-bottom:4px">Departamentos que pode ver (nenhum marcado = todos)</div><div class="deps" id="uDeps"></div></div>
+          <div class="full"><div style="font-size:12px;color:var(--muted);margin-bottom:4px">Status que pode ver e usar (nenhum marcado = todos) — ex.: Compras só PENDENTE DE PEDIDO, VERIFICAR e CONTROLADORIA</div><div class="deps" id="uSts"></div></div>
         </div>
         <div style="margin-top:12px;display:flex;gap:8px"><button class="btn pri" id="uSalvar">Salvar usuário</button><button class="btn" id="uCancelar">Cancelar</button></div>
         <p class="sub" style="margin-top:8px">Se o e-mail já tiver login em outro sistema da empresa, ele usa a mesma senha de lá.</p>
@@ -1054,9 +1055,11 @@ function aplicar(){
   $('rodSoma').innerHTML = `Soma do valor: <b>${brl(visiveis.reduce((s,n)=>s+Number(n.valor||0),0))}</b>`;
 }
 
+// status que o usuário logado pode ver/usar (Cadastros › Usuários); admin vê todos
+function statusPermitido(s){ const l = eu?.status_permitidos; return eu?.perfil==='admin' || !l?.length || l.includes(s || 'SEM STATUS'); }
 function desenharChips(){
   const cont = {}; notas.forEach(n => cont[n.status ?? ''] = (cont[n.status ?? '']||0)+1);
-  const LISTA = [['', '#ffffff', '#5f6368'], ...STATUS];
+  const LISTA = [['', '#ffffff', '#5f6368'], ...STATUS].filter(([s]) => statusPermitido(s));
   $('chipsStatus').innerHTML = `<button class="chip-f todos" data-s="*">Todos os status</button>` + LISTA.map(([s,b,f]) =>
     `<button class="chip-f ${statusOff.has(s)?'off':''} ${s?'':'semst'}" data-s="${esc(s)}" style="background:${b};color:${f}">${s ? esc(s) : 'SEM STATUS'} <span class="n">${(cont[s]||0).toLocaleString('pt-BR')}</span></button>`).join('');
   $('chipsStatus').querySelectorAll('button').forEach(b => b.onclick = e => {
@@ -1213,7 +1216,7 @@ function posicionar(pop, ref){
 function abrirStatus(n, td){
   fecharPop();
   const pop = document.createElement('div'); pop.className = 'pop pop-status';
-  pop.innerHTML = STATUS.map(([s,b,f]) => `<button class="st ${s===n.status?'atual':''}" data-s="${esc(s)}" style="background:${b};color:${f}">${esc(s)}</button>`).join('')
+  pop.innerHTML = STATUS.filter(([s]) => statusPermitido(s)).map(([s,b,f]) => `<button class="st ${s===n.status?'atual':''}" data-s="${esc(s)}" style="background:${b};color:${f}">${esc(s)}</button>`).join('')
     + (n.status ? `<button class="st vazio" data-s="">tirar o status</button>` : '');
   pop.querySelectorAll('button').forEach(b => b.onclick = async () => {
     const s = b.dataset.s || null; fecharPop();
@@ -2146,7 +2149,8 @@ async function carregarCadastros(){
 async function carregarUsuarios(){
   const { data } = await sb.from('nf_usuarios').select('*').order('nome');
   $('tUsuarios').innerHTML = (data||[]).map(u => `<tr><td>${esc(u.nome)}</td><td>${esc(u.email)}</td><td>${PERFIS[u.perfil]}</td><td>${esc(u.setor)}</td>
-    <td class="txt">${u.departamentos ? esc(u.departamentos.join(', ')) : '<span class="sem">todos</span>'}</td><td>${u.ativo?'Sim':'<b style="color:var(--bad)">Não</b>'}</td>
+    <td class="txt">${u.departamentos ? esc(u.departamentos.join(', ')) : '<span class="sem">todos</span>'}</td>
+    <td class="txt">${u.status_permitidos?.length ? esc(u.status_permitidos.join(', ')) : '<span class="sem">todos</span>'}</td><td>${u.ativo?'Sim':'<b style="color:var(--bad)">Não</b>'}</td>
     <td><button class="btn sm" data-e="${esc(u.email)}">Editar</button></td></tr>`).join('');
   $('tUsuarios').querySelectorAll('button').forEach(b => b.onclick = () => formUsuario(data.find(u => u.email===b.dataset.e)));
 }
@@ -2155,14 +2159,16 @@ function formUsuario(u){
   $('uEmail').value = u?.email||''; $('uEmail').disabled = !!u; $('uNomeF').value = u?.nome||''; $('uPerfilF').value = u?.perfil||'lancador';
   $('uSetor').value = u?.setor||''; $('uSenha').value = ''; $('uAtivo').checked = u ? u.ativo : true;
   $('uDeps').innerHTML = opcoes.departamento.map(d => `<label><input type="checkbox" value="${esc(d)}" ${u?.departamentos?.includes(d)?'checked':''}> ${esc(d)}</label>`).join('');
+  $('uSts').innerHTML = ['SEM STATUS', ...STATUS.map(x => x[0])].map(st => `<label><input type="checkbox" value="${esc(st)}" ${u?.status_permitidos?.includes(st)?'checked':''}> ${esc(st)}</label>`).join('');
 }
 $('btnNovoUsuario').onclick = () => formUsuario(null);
 $('uCancelar').onclick = () => $('formUsuario').classList.add('hide');
 $('uSalvar').onclick = async () => {
   try {
     const deps = [...$('uDeps').querySelectorAll('input:checked')].map(i => i.value);
+    const sts = [...$('uSts').querySelectorAll('input:checked')].map(i => i.value);
     const r = await chamarFuncao('nf-usuarios', { acao:'salvar', email:$('uEmail').value, nome:$('uNomeF').value.trim(), perfil:$('uPerfilF').value,
-      setor:$('uSetor').value.trim(), departamentos: deps.length ? deps : null, ativo:$('uAtivo').checked, senha: $('uSenha').value || undefined });
+      setor:$('uSetor').value.trim(), departamentos: deps.length ? deps : null, status_permitidos: sts.length ? sts : null, ativo:$('uAtivo').checked, senha: $('uSenha').value || undefined });
     toast(r.loginCriado ? 'Usuário criado. Passe o e-mail e a senha inicial para a pessoa.' : 'Usuário salvo.');
     $('formUsuario').classList.add('hide'); carregarUsuarios();
   } catch(e) { toast(erroMsg(e), true); }
