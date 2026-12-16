@@ -854,26 +854,24 @@ const STATUS = [
 ];
 const COR = Object.fromEntries(STATUS.map(([s,b,f]) => [s, {b,f}]));
 const PERFIS = {admin:'Admin',financeiro:'Financeiro',lancador:'Lançador',aprovador:'Aprovador',leitura:'Leitura'};
-const VITAIS = ['numero','tipo','codigo_tsa','centro_custo','departamento','cnpj_emitente','data_emissao','valor','possui_pedido'];
+const VITAIS = ['numero','tipo','codigo_tsa','departamento','cnpj_emitente','data_emissao','valor'];
 
 // colunas da grade (mesma ordem da planilha)
 const COLS = [
   { k:'numero',                t:'NF',              tl:'NF',                         p:6,   ed:'num' },
   { k:'tipo',                  t:'Tipo',            tl:'Tipo de Nota',               p:4.2, ed:'lista', op:()=>opcoes.tipo_nota, filtro:'lista' },
   { k:'codigo_tsa',            t:'TSA',             tl:'TSA',                        p:3.6, ed:'lista', op:()=>codigosTsa(), filtro:'lista' },
-  { k:'centro_custo',          t:'C. Custo',        tl:'Centro de Custo',            p:6.4, ed:'lista', op:()=>opcoes.centro_custo, filtro:'lista' },
-  { k:'departamento',          t:'Departamento',    tl:'Departamento',               p:8.4, ed:'lista', op:()=>deptosPermitidos(), filtro:'lista' },
+  { k:'departamento',          t:'Departamento',    tl:'Departamento',               p:9.8, ed:'lista', op:()=>deptosPermitidos(), filtro:'lista' },
   { k:'cnpj_emitente',         t:'CNPJ',            tl:'CNPJ do Fornecedor',         p:7.4, ed:'num' },
   { k:'fornecedor_cod',        t:'COD.',            tl:'COD.',                       p:4 },
-  { k:'razao_social_emitente', t:'Razão Social',    tl:'Razão Social Fornecedor',    p:10.4, ed:'texto', esq:true },
+  { k:'razao_social_emitente', t:'Razão Social',    tl:'Razão Social Fornecedor',    p:16.4, ed:'texto', esq:true },
   { k:'data_emissao',          t:'Emissão',         tl:'Data de Emissão',            p:6,   ed:'data' },
   { k:'valor',                 t:'Valor',           tl:'Valor da NF',                p:7,   ed:'valor', dir:true },
-  { k:'possui_pedido',         t:'Pedido',          tl:'Possui Pedido de Compra',    p:5.6, ed:'combo', op:()=>opcoes.pedido, filtro:'lista' },
   { k:'pedido_numero',         t:'Nº Ped.',         tl:'Nº do Pedido de Compra no Rodopar (Conferências › Pedidos × Painel)', p:4.4, ed:'texto' },
   { k:'data_vencimento',       t:'Venc.',           tl:'Data de Vencimento',         p:5.6, ed:'data' },
   { k:'status',                t:'Status',          tl:'Status',                     p:8.4, ed:'status', filtro:'lista' },
-  { k:'observacao',            t:'Obs.',            tl:'Observação',                 p:4,   ed:'texto', esq:true },
-  { k:'rodopar',               t:'Rodopar',         tl:'RODOPAR (chave de acesso enquanto aguarda manifestação)', p:7.2, filtro:'lista' },
+  { k:'observacao',            t:'Obs.',            tl:'Observação',                 p:7,   ed:'texto', esq:true },
+  { k:'rodopar',               t:'Rodopar',         tl:'RODOPAR (chave de acesso enquanto aguarda manifestação)', p:8.8, filtro:'lista' },
   { k:'arquivo',               t:'📄',              tl:'Arquivo da nota',            p:1.8 },
 ];
 
