@@ -316,11 +316,12 @@
     </div>
     <div class="secao">
       <h2>Notas por status</h2>
-      <p class="sub">Notas abertas do painel (lotes fechados não entram — escolha o lote na aba Notas para vê-los). Filtre pela data de emissão, se quiser. Clique num status para abrir as notas na grade.</p>
+      <p class="sub">Notas abertas do painel (lotes fechados não entram — escolha o lote na aba Notas para vê-los). Filtre pela data de emissão, se quiser. Clique num status para abrir as notas na grade. Use os botões de status para escolher o que entra no quadro (clique liga/desliga · Ctrl+clique mostra só aquele · Todos volta tudo); o total e o % passam a contar só os escolhidos.</p>
       <div class="linha">
         <label>Emissão de<input type="date" id="stDe"></label>
         <label>até<input type="date" id="stAte"></label>
       </div>
+      <div class="linha" style="align-items:center;gap:6px;flex-wrap:wrap"><span style="font-size:12px;color:var(--muted)">Status:</span><div class="chips-status" id="stChips" style="padding:0"></div></div>
       <div class="tab-simples" id="stTabela" style="max-width:720px"></div>
     </div>
   </section>
@@ -2135,9 +2136,22 @@ $('acExport').onclick = () => {
   XLSX.writeFile(wb, `Acompanhamento_lancamentos_${$('acDe').value}_a_${$('acAte').value}.xlsx`);
 };
 
+// status escondidos no quadro "Notas por status" (fica guardado neste navegador)
+let stOff = new Set(); try { stOff = new Set(JSON.parse(localStorage.getItem('nf_stOff') || '[]')); } catch(e) {}
+const guardaStOff = () => { try { localStorage.setItem('nf_stOff', JSON.stringify([...stOff])); } catch(e) {} };
 function desenharStatus(){
   const de = $('stDe').value, ate = $('stAte').value;
-  const base = notas.filter(n => (!de || (n.data_emissao && n.data_emissao >= de)) && (!ate || (n.data_emissao && n.data_emissao <= ate)));
+  const todosSt = [['', '#ffffff', '#5f6368'], ...STATUS].filter(([x]) => statusPermitido(x));
+  $('stChips').innerHTML = `<button class="chip-f todos" data-s="*">Todos</button>` + todosSt.map(([x,b,f]) =>
+    `<button class="chip-f ${stOff.has(x)?'off':''} ${x?'':'semst'}" data-s="${esc(x)}" style="background:${b};color:${f}">${x ? esc(x) : 'SEM STATUS'}</button>`).join('');
+  $('stChips').querySelectorAll('button').forEach(bt => bt.onclick = e => {
+    const x = bt.dataset.s;
+    if (x === '*') stOff = new Set();
+    else if (e.ctrlKey || e.metaKey) { stOff = new Set(todosSt.map(t => t[0]).filter(t => t !== x)); }   // Ctrl+clique = só este
+    else stOff.has(x) ? stOff.delete(x) : stOff.add(x);
+    guardaStOff(); desenharStatus();
+  });
+  const base = notas.filter(n => !stOff.has(n.status ?? '') && (!de || (n.data_emissao && n.data_emissao >= de)) && (!ate || (n.data_emissao && n.data_emissao <= ate)));
   const g = {}; base.forEach(n => { const k = n.status ?? ''; (g[k] ||= { q:0, v:0 }); g[k].q++; g[k].v += Number(n.valor||0); });
   const ordemSt = ['', ...STATUS.map(x => x[0])];
   const linhas = ordemSt.filter(s => g[s]);
@@ -2145,9 +2159,9 @@ function desenharStatus(){
   $('stTabela').innerHTML = `<table><thead><tr><th>Status</th><th style="text-align:right">Quantidade</th><th style="text-align:right">%</th><th style="text-align:right">Valor</th></tr></thead><tbody>
     ${linhas.map(s => `<tr class="cl" data-s="${esc(s)}"><td>${s ? chipStatus(s,'ro') : '<span class="st vazio ro">SEM STATUS</span>'}</td><td style="text-align:right">${g[s].q.toLocaleString('pt-BR')}</td>
       <td style="text-align:right;color:var(--muted)">${(100*g[s].q/tq).toFixed(1).replace('.',',')}%</td><td style="text-align:right">${brl(g[s].v)}</td></tr>`).join('')}
-    <tr style="background:#f1f3f4"><td><b>Total</b></td><td style="text-align:right"><b>${tq.toLocaleString('pt-BR')}</b></td><td></td><td style="text-align:right"><b>${brl(tv)}</b></td></tr></tbody></table>`;
-  $('stTabela').querySelectorAll('tr[data-s]').forEach(tr => tr.onclick = () => {
-    const s = tr.dataset.s; statusOff = new Set(['', ...STATUS.map(x=>x[0])].filter(x => x !== s));
+    <tr style="background:#f1f3f4;cursor:pointer" data-total="1" title="Abrir estas notas na grade"><td><b>Total</b>${stOff.size ? ' <span class="orig">(status selecionados)</span>' : ''}</td><td style="text-align:right"><b>${tq.toLocaleString('pt-BR')}</b></td><td></td><td style="text-align:right"><b>${brl(tv)}</b></td></tr></tbody></table>`;
+  $('stTabela').querySelectorAll('tr[data-s], tr[data-total]').forEach(tr => tr.onclick = () => {
+    const s = tr.dataset.s; statusOff = tr.dataset.total ? new Set(stOff) : new Set(['', ...STATUS.map(x=>x[0])].filter(x => x !== s));
     if (de || ate) filtros.data_emissao = { tipo:'data', de: de || null, ate: ate || null, meses: null }; else delete filtros.data_emissao;
     irPara('notas'); aplicar();
   });
