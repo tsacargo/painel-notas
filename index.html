@@ -205,7 +205,7 @@
       <button data-aba="acomp" id="navAcomp">Acompanhamento</button>
       <button data-aba="cadastros" data-perm="cadastros">Cadastros</button>
     </nav>
-    <div class="quem"><b id="uNome"></b> · <span id="uPerfil"></span><button id="sair">Sair</button></div>
+    <div class="quem"><a href="https://tsacargo.github.io/painel-financeiro/" target="_blank" rel="noopener" style="color:#fff;opacity:.85;text-decoration:none;margin-right:14px;font-size:13px" title="Painel de acompanhamento (lê estas notas ao vivo)">Painel financeiro ↗</a><b id="uNome"></b> · <span id="uPerfil"></span><button id="sair">Sair</button></div>
   </header>
 
   <!-- NOTAS (grade) -->
@@ -963,6 +963,9 @@ async function iniciar(){
   await carregarLotes();
   montarCabecalho();
   await carregarNotas();
+  // link vindo do painel financeiro: ?busca=NF abre a grade já filtrada
+  const pb = new URLSearchParams(location.search).get('busca');
+  if (pb) { $('busca').value = pb; aplicar(); }
   contarConferencias();
   sb.channel('nf_rt').on('postgres_changes', { event:'*', schema:'public', table:'nf_notas' }, p => aoMudar(p)).subscribe();
 }
