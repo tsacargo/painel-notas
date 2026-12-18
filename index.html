@@ -613,7 +613,7 @@
 <div class="modal hide" id="mManif">
   <div class="caixa" style="width:min(760px,94vw)">
     <h2>Chaves para manifestação</h2>
-    <p class="sub">Chaves de acesso das notas lançadas no Rodopar que ainda não tiveram a manifestação feita. Copie, cole no site da manifestação e, depois de manifestar, clique em <b>Marcar como manifestadas</b> — a coluna RODOPAR dessas notas passa para <b>FINALIZADO</b>.</p>
+    <p class="sub">Chaves de acesso das notas lançadas no Rodopar que ainda não tiveram a manifestação feita. Copie, cole no site da manifestação e, depois de manifestar, clique em <b>Marcar como manifestadas</b> — a coluna RODOPAR dessas notas passa para <b>FINALIZADO</b> e o status vira <b>OK</b> (canceladas, recusadas e devoluções não mudam).</p>
     <div class="linha">
       <label>Lançadas no Rodopar de<input type="date" id="maDe"></label>
       <label>até<input type="date" id="maAte"></label>
@@ -624,7 +624,7 @@
     <div id="maBlocos" class="linha" style="margin-top:8px"></div>
     <div style="display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap;margin-top:6px">
       <div style="display:flex;gap:8px"><button class="btn pri" id="maCopiar">Copiar todas</button><button class="btn" id="maBaixar">Baixar .txt</button></div>
-      <div style="display:flex;gap:8px"><button class="btn" id="maFechar">Fechar</button><button class="btn pri" id="maMarcar" data-perm="lancar">Marcar como manifestadas (FINALIZADO)</button></div>
+      <div style="display:flex;gap:8px"><button class="btn" id="maFechar">Fechar</button><button class="btn pri" id="maMarcar" data-perm="lancar">Marcar como manifestadas (FINALIZADO + OK)</button></div>
     </div>
   </div>
 </div>
@@ -2238,7 +2238,7 @@ $('maMarcar').onclick = async () => {
       const { error } = await sb.from('nf_manifestacao').upsert(chaves.slice(i,i+1000).map(c => ({ chave_acesso: c })), { onConflict:'chave_acesso', ignoreDuplicates:true, defaultToNull:false });
       if (error) throw error;
     }
-    toast(`${chaves.length} chave(s) marcadas como manifestadas.`);
+    toast(`${chaves.length} chave(s) marcadas como manifestadas — FINALIZADO e status OK.`);
     $('mManif').classList.add('hide');
     contarManif(); carregarNotas();
   } catch(e) { toast(erroMsg(e), true); }
