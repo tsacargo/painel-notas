@@ -2231,7 +2231,7 @@ $('maBaixar').onclick = () => {
 $('maMarcar').onclick = async () => {
   const chaves = maDados.map(r => r.chave_acesso);
   if (!chaves.length) return;
-  if (!confirm(`Confirmar que a manifestação das ${chaves.length} chave(s) listadas foi feita?\nA coluna RODOPAR dessas notas vai passar para FINALIZADO.`)) return;
+  if (!confirm(`Confirmar que a manifestação das ${chaves.length} chave(s) listadas foi feita?\nA coluna RODOPAR dessas notas vai passar para FINALIZADO e o status para OK.`)) return;
   $('maMarcar').disabled = true;
   try {
     for (let i=0; i<chaves.length; i+=1000) {
