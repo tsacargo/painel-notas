@@ -362,6 +362,9 @@
   body.claro #toast.erro{background:#fde8ea;color:#7a1020}
 
   #stChips{flex:1;min-width:0}
+  nav button{white-space:nowrap}
+  #csTabela td:last-child{white-space:normal;min-width:170px}
+  #csTabela td:last-child .btn{margin:2px 0}
   /* menus de filtro: tudo dentro do quadro */
   .pop-filtro{width:300px;padding:14px;box-sizing:border-box;max-height:calc(100vh - 20px);overflow:auto}
   .pop-filtro *{box-sizing:border-box}
@@ -396,11 +399,16 @@
       <button data-aba="notas" class="ativo">Notas</button>
       <button data-aba="conferencias" id="navConf">Conferências <span class="badge" id="bQive">0</span></button>
       <button data-aba="acomp" id="navAcomp">Acompanhamento</button>
+      <button data-aba="consumo" id="navConsumo" data-perm="lancar">Consumo <span class="badge" id="bConsumo" style="display:none">0</span></button>
       <button data-aba="forn" id="navForn" data-perm="cadastros">Parceiros novos <span class="badge" id="bForn">0</span></button>
       <button data-aba="cadastros" data-perm="cadastros">Cadastros</button>
     </nav>
     <div class="quem"><a href="https://tsacargo.github.io/painel-financeiro/" target="_blank" rel="noopener" style="opacity:.85;text-decoration:none;margin-right:14px;font-size:13px" title="Painel de acompanhamento (lê estas notas ao vivo)">Painel financeiro ↗</a><b id="uNome"></b> · <span id="uPerfil"></span><button id="btnTema" title="Tema claro / escuro">☀</button><button id="sair">Sair</button></div>
   </header>
+  <div id="avisoConsumo" class="hide" style="margin:10px 20px 0;padding:10px 14px;border-radius:12px;border:1px solid rgba(227,0,22,.45);background:rgba(227,0,22,.10);display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+    <b>⚠ Contas de consumo pendentes</b><span id="avisoConsumoTxt" style="flex:1"></span>
+    <button class="btn sm pri" id="avisoConsumoVer">Ver contas</button><button class="btn sm" id="avisoConsumoOk" title="O aviso volta amanhã enquanto houver conta pendente">Lembrar amanhã</button>
+  </div>
 
   <!-- NOTAS (grade) -->
   <section id="abaNotas" style="display:flex;flex-direction:column;flex:1;min-height:0">
@@ -520,6 +528,40 @@
     </div>
   </section>
 
+  <!-- CONTAS DE CONSUMO -->
+  <section id="abaConsumo" class="pagina hide">
+    <div class="secao">
+      <h2>Contas de consumo</h2>
+      <p class="sub">Água, energia, internet e telefone das filiais. Todo mês cada conta precisa ter a nota no painel <b>OK</b> e <b>FINALIZADO no Rodopar</b>. A nota é encontrada sozinha pelo fornecedor + filial + mês de emissão; se não for achada, use <b>Vincular nota</b>. Enquanto houver conta pendente, o painel avisa a equipe todos os dias.</p>
+      <div class="linha">
+        <label>Mês<select id="csMes"></select></label>
+        <label>Filial<select id="csFilial"><option value="">Todas</option></select></label>
+        <label>Tipo<select id="csTipo"><option value="">Todos</option></select></label>
+        <label>Situação<select id="csSit"><option value="">Todas</option><option value="pend">Pendentes</option><option>SEM NOTA</option><option>AGUARDANDO LANÇAMENTO</option><option>FINALIZADA</option><option>DISPENSADA</option></select></label>
+        <button class="btn" id="csExport" style="margin-left:auto">Exportar Excel</button>
+      </div>
+      <div id="csResumo" class="linha" style="gap:8px"></div>
+      <div class="tab-simples" id="csTabela" style="max-height:62vh"></div>
+    </div>
+    <div class="secao" id="csCad">
+      <h2>Contas cadastradas</h2>
+      <p class="sub">Cadastre uma linha por conta (por instalação / nº de cliente). O CNPJ é o do fornecedor que emite a conta; a filial é o código TSA que aparece nas notas.</p>
+      <div class="linha" data-perm="cadastros">
+        <label>Filial<select id="ccFilial"></select></label>
+        <label>Tipo<select id="ccTipo"></select></label>
+        <label>CNPJ do fornecedor<input id="ccCnpj" placeholder="só números" style="width:170px"></label>
+        <label style="flex:1;min-width:200px">Fornecedor<input id="ccNome" list="ccSug" placeholder="digite o nome ou o CNPJ"></label>
+        <datalist id="ccSug"></datalist>
+        <label>Nº instalação / cliente<input id="ccIdent" style="width:150px"></label>
+        <label>Dia venc.<input id="ccDia" type="number" min="1" max="31" style="width:70px"></label>
+        <label>Cobrar a partir de<input id="ccInicio" type="month"></label>
+        <label style="flex:1;min-width:140px">Observação<input id="ccObs"></label>
+        <button class="btn pri" id="ccSalvar">Adicionar</button><button class="btn hide" id="ccCancelar">Cancelar</button>
+      </div>
+      <div class="tab-simples" id="ccLista" style="max-height:50vh"></div>
+    </div>
+  </section>
+
   <!-- FORNECEDORES NOVOS -->
   <section id="abaForn" class="pagina hide">
     <div class="secao">
@@ -631,6 +673,15 @@
     </div>
     <h2 style="font-size:14px;margin:14px 0 6px">Lotes fechados</h2>
     <div class="tab-simples"><table><thead><tr><th>Lote</th><th>Período (emissão)</th><th>Notas</th><th>Valor</th><th>Fechado em</th><th>Por</th><th></th></tr></thead><tbody id="loLista"></tbody></table></div>
+  </div>
+</div>
+
+<!-- vincular nota à conta de consumo -->
+<div class="modal hide" id="mCsVinc">
+  <div class="caixa" style="width:min(820px,94vw);max-height:88vh;overflow:auto">
+    <div style="display:flex;align-items:center"><h2 style="flex:1" id="csVincTit">Vincular nota</h2><button class="btn sm" id="csVincFechar">Fechar ✕</button></div>
+    <p class="sub">Notas deste fornecedor no painel (todas as filiais). Clique em <b>Usar esta</b> para ligar a nota à conta deste mês.</p>
+    <div class="tab-simples" id="csVincLista"></div>
   </div>
 </div>
 
@@ -1190,6 +1241,7 @@ async function iniciar(){
   if (pb) { $('busca').value = pb; aplicar(); }
   contarConferencias();
   sb.channel('nf_rt').on('postgres_changes', { event:'*', schema:'public', table:'nf_notas' }, p => aoMudar(p)).subscribe();
+  if (pode.lancar()) iniciarConsumo();
   if (pode.cadastros()) { carregarForn(); sb.channel('nf_rt_forn').on('postgres_changes', { event:'*', schema:'public', table:'nf_forn_novos' }, () => { clearTimeout(carregarForn._t); carregarForn._t = setTimeout(carregarForn, 800); }).subscribe(); }
 }
 
@@ -1212,12 +1264,165 @@ function irPara(a){
   $('abaCad').classList.toggle('hide', a!=='cadastros');
   $('abaAcomp').classList.toggle('hide', a!=='acomp');
   $('abaForn').classList.toggle('hide', a!=='forn');
+  $('abaConsumo').classList.toggle('hide', a!=='consumo');
+  if (a==='consumo') { carregarConsumo(); carregarContasCad(); }
   if (a==='forn') carregarForn();
   if (a==='acomp') { carregarAcomp(); desenharStatus(); }
   fecharPop();
   if (a==='conferencias') irConf(confAba);
   if (a==='cadastros') carregarCadastros();
 }
+
+/* =====================================================================
+   CONTAS DE CONSUMO
+   ===================================================================== */
+const CS_TIPOS = ['ÁGUA','ENERGIA','INTERNET','TELEFONE','GÁS','OUTRO'];
+const CS_EMP = c => ({ '100':'CARGO','120':'CARGO','125':'CARGO','135':'CARGO','200':'LOG','235':'LOG','260':'LOG','270':'LOG','280':'TSA RIO','400':'VLL','500':'VH2L','600':'ALLEANZA','700':'SORELLE' })[c] || '';
+const csFilialNome = c => { const f = filiais.find(x => x.codigo_tsa===c); return `${c} · ${f?.nome || CS_EMP(c)}`; };
+const CS_COR = { 'SEM NOTA':'#e30016', 'AGUARDANDO LANÇAMENTO':'#f0a020', 'FINALIZADA':'#00b14f', 'DISPENSADA':'#7b8a85' };
+let csLinhas = [], csContas = [], csEditando = null;
+const mesIso = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;
+const mesNome = m => { const [a, b] = m.split('-'); return `${['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'][+b-1]}/${a}`; };
+function iniciarConsumo(){
+  if (iniciarConsumo.feito) return carregarConsumo(); iniciarConsumo.feito = true;
+  const h = new Date(), sel = $('csMes'); sel.innerHTML = '<option value="todos">Todos os meses</option>';
+  for (let i = 0; i < 14; i++) { const d = new Date(h.getFullYear(), h.getMonth()-i, 1); sel.innerHTML += `<option value="${mesIso(d)}">${mesNome(mesIso(d))}</option>`; }
+  sel.value = mesIso(h);
+  const fil = [...new Set(filiais.map(f => f.codigo_tsa))].sort();
+  $('csFilial').innerHTML += fil.map(c => `<option value="${c}">${esc(csFilialNome(c))}</option>`).join('');
+  $('ccFilial').innerHTML = fil.map(c => `<option value="${c}">${esc(csFilialNome(c))}</option>`).join('');
+  $('csTipo').innerHTML += CS_TIPOS.map(t => `<option>${t}</option>`).join('');
+  $('ccTipo').innerHTML = CS_TIPOS.map(t => `<option>${t}</option>`).join('');
+  $('ccInicio').value = mesIso(h);
+  ['csMes','csFilial','csTipo','csSit'].forEach(id => $(id).addEventListener('change', desenharConsumo));
+  carregarConsumo();
+}
+async function carregarConsumo(){
+  const { data, error } = await sb.rpc('nf_consumo_situacao');
+  if (error) { if (aba==='consumo') toast(erroMsg(error), true); return; }
+  csLinhas = data || [];
+  const hoje = diaLocal(new Date());
+  const pend = csLinhas.filter(l => l.situacao==='SEM NOTA' || l.situacao==='AGUARDANDO LANÇAMENTO');
+  const venc = pend.filter(l => l.vencimento && l.vencimento < hoje);
+  $('bConsumo').textContent = pend.length; $('bConsumo').style.display = pend.length ? '' : 'none';
+  let aviso = '';
+  try { aviso = localStorage.getItem('nf_consumo_aviso') || ''; } catch {}
+  if (pend.length && aviso !== hoje && aba !== 'consumo') {
+    const semNota = pend.filter(l => l.situacao==='SEM NOTA').length;
+    $('avisoConsumoTxt').innerHTML = `<b>${pend.length}</b> conta(s) ainda não lançada(s) e finalizada(s)` +
+      (venc.length ? ` — <b style="color:#ff5a6a">${venc.length} já vencida(s)</b>` : '') + ` · ${semNota} sem nota no painel · ${pend.length - semNota} aguardando lançamento/finalização.`;
+    $('avisoConsumo').classList.remove('hide');
+  } else $('avisoConsumo').classList.add('hide');
+  if (aba==='consumo') desenharConsumo();
+}
+$('avisoConsumoVer').onclick = () => { $('csSit').value = 'pend'; $('csMes').value = 'todos'; $('avisoConsumo').classList.add('hide'); irPara('consumo'); };
+$('avisoConsumoOk').onclick = () => { try { localStorage.setItem('nf_consumo_aviso', diaLocal(new Date())); } catch {} $('avisoConsumo').classList.add('hide'); };
+function csFiltradas(){
+  const m = $('csMes').value, f = $('csFilial').value, t = $('csTipo').value, st = $('csSit').value;
+  return csLinhas.filter(l => (m==='todos' || l.competencia.slice(0,7)===m) && (!f || l.codigo_tsa===f) && (!t || l.tipo===t) &&
+    (!st || (st==='pend' ? (l.situacao==='SEM NOTA' || l.situacao==='AGUARDANDO LANÇAMENTO') : l.situacao===st)));
+}
+function desenharConsumo(){
+  const l = csFiltradas(), hoje = diaLocal(new Date()), ed = pode.lancar();
+  const cont = s => l.filter(x => x.situacao===s).length;
+  $('csResumo').innerHTML = [['Contas', l.length, ''], ['Finalizadas', cont('FINALIZADA'), CS_COR.FINALIZADA], ['Aguardando lançamento', cont('AGUARDANDO LANÇAMENTO'), CS_COR['AGUARDANDO LANÇAMENTO']], ['Sem nota', cont('SEM NOTA'), CS_COR['SEM NOTA']], ['Vencidas sem finalizar', l.filter(x => (x.situacao==='SEM NOTA'||x.situacao==='AGUARDANDO LANÇAMENTO') && x.vencimento && x.vencimento < hoje).length, '#ff5a6a']]
+    .map(([t, n, c]) => `<span style="padding:6px 12px;border-radius:999px;border:1px solid ${c||'var(--linha)'};font-size:12.5px">${t}: <b>${n}</b></span>`).join('');
+  if (!csLinhas.length) { $('csTabela').innerHTML = '<p class="sub" style="padding:14px">Nenhuma conta cadastrada ainda — cadastre abaixo.</p>'; return; }
+  if (!l.length) { $('csTabela').innerHTML = '<p class="sub" style="padding:14px">Nada neste filtro. 🎉</p>'; return; }
+  $('csTabela').innerHTML = `<table><thead><tr><th>Mês</th><th>Filial</th><th>Tipo</th><th>Fornecedor</th><th>Instalação</th><th>Vencimento</th><th>Nota</th><th>Valor</th><th>Status</th><th>Rodopar</th><th>Situação</th><th></th></tr></thead><tbody>${l.map(x => {
+    const atras = (x.situacao==='SEM NOTA'||x.situacao==='AGUARDANDO LANÇAMENTO') && x.vencimento && x.vencimento < hoje;
+    return `<tr data-cid="${x.conta_id}" data-comp="${x.competencia}">
+      <td>${mesNome(x.competencia.slice(0,7))}</td><td>${esc(csFilialNome(x.codigo_tsa))}</td><td>${esc(x.tipo)}</td>
+      <td class="txt">${esc(x.fornecedor_nome||'')}<br><span style="color:var(--muted);font-size:11px">${fmtCnpj(x.fornecedor_cnpj)}</span></td>
+      <td>${esc(x.identificador||'')}</td>
+      <td${atras ? ' style="color:#ff5a6a;font-weight:600"' : ''}>${dataBR(x.vencimento)}${atras ? ' ⚠' : ''}</td>
+      <td>${x.nota_id ? `<a href="#" data-vernota="${esc(x.nota_numero)}" style="color:var(--a2);font-weight:600">${esc(x.nota_numero)}</a> <span style="color:var(--muted);font-size:11px">${x.vinculo==='manual' ? '(vinculada)' : ''}</span>` : '—'}</td>
+      <td style="text-align:right">${brl(x.nota_valor)}</td><td>${esc(x.nota_status||'')}</td><td>${x.nota_id ? (x.rodopar ? 'FINALIZADO' : 'pendente') : ''}</td>
+      <td><span style="display:inline-block;padding:2px 10px;border-radius:999px;background:${CS_COR[x.situacao]};color:#fff;font-size:11.5px;font-weight:600">${x.situacao}</span>${x.observacao ? `<br><span style="font-size:11px;color:var(--muted)">${esc(x.observacao)}</span>` : ''}</td>
+      <td>${ed ? `${x.situacao!=='DISPENSADA' ? '<button class="btn sm" data-csv>Vincular nota</button> ' : ''}${x.vinculo==='manual' ? '<button class="btn sm" data-csdesv>Desvincular</button> ' : ''}${x.situacao==='DISPENSADA' ? '<button class="btn sm" data-csreat>Reativar</button>' : (x.situacao!=='FINALIZADA' ? '<button class="btn sm" data-csdisp title="Não houve conta neste mês">Dispensar</button>' : '')}` : ''}</td></tr>`; }).join('')}</tbody></table>`;
+}
+async function csGravarMes(cid, comp, campos){
+  const { error } = await sb.from('nf_consumo_mes').upsert({ conta_id: +cid, competencia: comp, ...campos, atualizado_em: new Date().toISOString(), atualizado_por: eu.email }, { onConflict:'conta_id,competencia' });
+  if (error) { toast(erroMsg(error), true); return false; }
+  await carregarConsumo(); return true;
+}
+let csVinc = null;
+$('csTabela').addEventListener('click', async e => {
+  const a = e.target.closest('[data-vernota]');
+  if (a) { e.preventDefault(); $('busca').value = a.dataset.vernota; irPara('notas'); $('busca').dispatchEvent(new Event('input')); return; }
+  const tr = e.target.closest('tr[data-cid]'); if (!tr) return;
+  const x = csLinhas.find(l => l.conta_id == tr.dataset.cid && l.competencia === tr.dataset.comp);
+  if (e.target.closest('[data-csdisp]')) { const m = prompt('Dispensar esta conta neste mês (não houve conta)? Motivo:', ''); if (m === null) return; if (await csGravarMes(x.conta_id, x.competencia, { dispensada: true, nota_id: null, observacao: m || null })) toast('Conta dispensada neste mês.'); }
+  else if (e.target.closest('[data-csreat]')) { if (await csGravarMes(x.conta_id, x.competencia, { dispensada: false, observacao: null })) toast('Conta reativada.'); }
+  else if (e.target.closest('[data-csdesv]')) { if (await csGravarMes(x.conta_id, x.competencia, { nota_id: null })) toast('Vínculo removido — volta a procurar a nota sozinho.'); }
+  else if (e.target.closest('[data-csv]')) {
+    csVinc = x; $('csVincTit').textContent = `Vincular nota — ${x.fornecedor_nome || fmtCnpj(x.fornecedor_cnpj)} · ${csFilialNome(x.codigo_tsa)} · ${mesNome(x.competencia.slice(0,7))}`;
+    $('csVincLista').innerHTML = '<p class="sub" style="padding:12px">Carregando…</p>'; $('mCsVinc').classList.remove('hide');
+    const { data, error } = await sb.from('nf_notas_v').select('id,numero,codigo_tsa,data_emissao,valor,status,rodopar_lancado,rodopar_manual_em').eq('cnpj_emitente', x.fornecedor_cnpj).order('data_emissao', { ascending:false }).limit(60);
+    if (error) { $('csVincLista').innerHTML = `<p class="sub">${esc(erroMsg(error))}</p>`; return; }
+    $('csVincLista').innerHTML = data.length ? `<table><thead><tr><th>NF</th><th>Filial</th><th>Emissão</th><th>Valor</th><th>Status</th><th>Rodopar</th><th></th></tr></thead><tbody>${data.map(n => `<tr${n.codigo_tsa===x.codigo_tsa ? '' : ' style="opacity:.6"'}><td>${esc(n.numero)}</td><td>${esc(n.codigo_tsa||'')}</td><td>${dataBR(n.data_emissao)}</td><td style="text-align:right">${brl(n.valor)}</td><td>${esc(n.status||'')}</td><td>${n.rodopar_lancado || n.rodopar_manual_em ? 'FINALIZADO' : ''}</td><td><button class="btn sm pri" data-usar="${n.id}">Usar esta</button></td></tr>`).join('')}</tbody></table>` : '<p class="sub" style="padding:12px">Nenhuma nota deste fornecedor no painel ainda.</p>';
+  }
+});
+$('csVincLista').addEventListener('click', async e => {
+  const b = e.target.closest('[data-usar]'); if (!b || !csVinc) return;
+  if (await csGravarMes(csVinc.conta_id, csVinc.competencia, { nota_id: +b.dataset.usar, dispensada: false })) { $('mCsVinc').classList.add('hide'); toast('Nota vinculada à conta.'); }
+});
+$('csVincFechar').onclick = () => $('mCsVinc').classList.add('hide');
+$('csExport').onclick = () => {
+  const linhas = csFiltradas().map(x => ({ Mês: mesNome(x.competencia.slice(0,7)), Filial: csFilialNome(x.codigo_tsa), Tipo: x.tipo, Fornecedor: x.fornecedor_nome || '', CNPJ: fmtCnpj(x.fornecedor_cnpj), Instalação: x.identificador || '', Vencimento: x.vencimento ? new Date(x.vencimento+'T12:00') : '', NF: x.nota_numero || '', Valor: x.nota_valor != null ? Number(x.nota_valor) : '', Status: x.nota_status || '', Rodopar: x.nota_id ? (x.rodopar ? 'FINALIZADO' : 'pendente') : '', Situação: x.situacao, Observação: x.observacao || '' }));
+  const ws = XLSX.utils.json_to_sheet(linhas, { cellDates:true, dateNF:'dd/mm/yyyy' });
+  const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Contas de consumo');
+  XLSX.writeFile(wb, `contas_consumo_${diaLocal(new Date())}.xlsx`);
+};
+// ---- cadastro das contas
+async function carregarContasCad(){
+  const { data, error } = await sb.from('nf_consumo_contas').select('*').order('codigo_tsa').order('tipo').order('id');
+  if (error) return toast(erroMsg(error), true);
+  csContas = data || []; const ed = pode.cadastros();
+  $('ccLista').innerHTML = csContas.length ? `<table><thead><tr><th>Filial</th><th>Tipo</th><th>Fornecedor</th><th>CNPJ</th><th>Instalação</th><th>Dia venc.</th><th>Desde</th><th>Ativa</th><th>Observação</th><th></th></tr></thead><tbody>${csContas.map(c => `<tr data-ccid="${c.id}"${c.ativo ? '' : ' style="opacity:.5"'}>
+    <td>${esc(csFilialNome(c.codigo_tsa))}</td><td>${esc(c.tipo)}</td><td class="txt">${esc(c.fornecedor_nome||'')}</td><td>${fmtCnpj(c.fornecedor_cnpj)}</td><td>${esc(c.identificador||'')}</td><td>${c.dia_vencimento ?? ''}</td><td>${mesNome(c.inicio.slice(0,7))}</td><td>${c.ativo ? 'Sim' : 'Não'}</td><td class="txt">${esc(c.observacao||'')}</td>
+    <td style="white-space:nowrap">${ed ? `<button class="btn sm" data-ccedit>Editar</button> <button class="btn sm" data-ccativo>${c.ativo ? 'Desativar' : 'Ativar'}</button> <button class="btn sm bad" data-ccdel>Excluir</button>` : ''}</td></tr>`).join('')}</tbody></table>` : '<p class="sub" style="padding:12px">Nenhuma conta cadastrada.</p>';
+}
+async function ccBuscarNome(){
+  const c = $('ccCnpj').value.replace(/\D/g,'').replace(/^0+/,''); if (c.length < 11 || $('ccNome').value) return;
+  let { data } = await sb.from('nf_fornecedores').select('razao_social').eq('cnpj', c).limit(1);
+  if (!data?.length) ({ data } = await sb.from('nf_notas').select('razao_social:razao_social_emitente').eq('cnpj_emitente', c).limit(1));
+  if (data?.[0]?.razao_social) $('ccNome').value = data[0].razao_social;
+}
+$('ccCnpj').addEventListener('change', ccBuscarNome);
+$('ccNome').addEventListener('input', async () => {
+  const v = $('ccNome').value.trim(); const m = v.match(/·\s*(\d{11,14})$/);
+  if (m) { $('ccCnpj').value = m[1]; $('ccNome').value = v.replace(/\s*·\s*\d{11,14}$/, ''); return; }
+  if (v.length < 3) return;
+  const { data } = await sb.from('nf_fornecedores').select('cnpj,razao_social').ilike('razao_social', `%${v}%`).limit(15);
+  $('ccSug').innerHTML = (data||[]).map(f => `<option value="${esc(f.razao_social)} · ${f.cnpj}">`).join('');
+});
+function ccLimpar(){ csEditando = null; ['ccCnpj','ccNome','ccIdent','ccDia','ccObs'].forEach(id => $(id).value = ''); $('ccInicio').value = mesIso(new Date()); $('ccSalvar').textContent = 'Adicionar'; $('ccCancelar').classList.add('hide'); }
+$('ccCancelar').onclick = ccLimpar;
+$('ccSalvar').onclick = async () => {
+  const cnpj = $('ccCnpj').value.replace(/\D/g,'').replace(/^0+/,'');
+  if (cnpj.length < 9) return toast('Informe o CNPJ do fornecedor.', true);
+  const dia = $('ccDia').value ? +$('ccDia').value : null;
+  const reg = { codigo_tsa: $('ccFilial').value, tipo: $('ccTipo').value, fornecedor_cnpj: cnpj, fornecedor_nome: $('ccNome').value.trim() || null, identificador: $('ccIdent').value.trim() || null, dia_vencimento: dia, inicio: ($('ccInicio').value || mesIso(new Date())) + '-01', observacao: $('ccObs').value.trim() || null };
+  const r = csEditando ? await sb.from('nf_consumo_contas').update(reg).eq('id', csEditando) : await sb.from('nf_consumo_contas').insert({ ...reg, criado_por: eu.email });
+  if (r.error) return toast(erroMsg(r.error), true);
+  toast(csEditando ? 'Conta atualizada.' : 'Conta cadastrada.'); ccLimpar(); carregarContasCad(); carregarConsumo();
+};
+$('ccLista').addEventListener('click', async e => {
+  const tr = e.target.closest('tr[data-ccid]'); if (!tr) return; const c = csContas.find(x => x.id == tr.dataset.ccid);
+  if (e.target.closest('[data-ccedit]')) {
+    csEditando = c.id; $('ccFilial').value = c.codigo_tsa; $('ccTipo').value = c.tipo; $('ccCnpj').value = c.fornecedor_cnpj; $('ccNome').value = c.fornecedor_nome || '';
+    $('ccIdent').value = c.identificador || ''; $('ccDia').value = c.dia_vencimento ?? ''; $('ccInicio').value = c.inicio.slice(0,7); $('ccObs').value = c.observacao || '';
+    $('ccSalvar').textContent = 'Salvar alteração'; $('ccCancelar').classList.remove('hide'); $('ccFilial').scrollIntoView({ block:'center' });
+  } else if (e.target.closest('[data-ccativo]')) {
+    const { error } = await sb.from('nf_consumo_contas').update({ ativo: !c.ativo }).eq('id', c.id); if (error) return toast(erroMsg(error), true);
+    carregarContasCad(); carregarConsumo();
+  } else if (e.target.closest('[data-ccdel]')) {
+    if (!confirm(`Excluir a conta ${c.tipo} de ${c.fornecedor_nome || c.fornecedor_cnpj} (filial ${c.codigo_tsa})? O histórico de vínculos dela também é apagado. Para só parar de cobrar, use Desativar.`)) return;
+    const { error } = await sb.from('nf_consumo_contas').delete().eq('id', c.id); if (error) return toast(erroMsg(error), true);
+    toast('Conta excluída.'); carregarContasCad(); carregarConsumo();
+  }
+});
 
 /* =====================================================================
    FORNECEDORES NOVOS (conta contábil)
@@ -1452,6 +1657,7 @@ async function recarregarLinha(id, destacar=false){
   $('rodContagem').innerHTML = `<b>${visiveis.length.toLocaleString('pt-BR')}</b> de ${notas.length.toLocaleString('pt-BR')} notas`;
 }
 function aoMudar(p){
+  if (pode.lancar?.()) { clearTimeout(carregarConsumo._t); carregarConsumo._t = setTimeout(carregarConsumo, 3000); }
   if (p.eventType==='DELETE') { notas = notas.filter(n=>n.id!==p.old.id); $('corpo').querySelector(`tr[data-id="${p.old.id}"]`)?.remove(); return; }
   clearTimeout(aoMudar['t'+p.new.id]);
   aoMudar['t'+p.new.id] = setTimeout(() => recarregarLinha(p.new.id, p.eventType==='INSERT'), 400);
