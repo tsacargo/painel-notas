@@ -524,7 +524,7 @@
   <section id="abaForn" class="pagina hide">
     <div class="secao">
       <h2>Fornecedores novos</h2>
-      <p class="sub">Fornecedores que entraram no painel e não estão no cadastro de fornecedores do Rodopar. Cadastre a conta contábil e clique em <b>OK</b> — a linha sai dos pendentes. Novos fornecedores aparecem aqui sozinhos, assim que a primeira nota deles entra.</p>
+      <p class="sub">Fornecedores que entraram no painel e não estão no cadastro de fornecedores do Rodopar. Digite o código do fornecedor no Rodopar (ou importe o cadastro de fornecedores de novo) e as contas 21102 + código e 21100 + código aparecem prontas para copiar. Cadastre a conta contábil e clique em <b>OK</b> — a linha sai dos pendentes. Novos fornecedores aparecem aqui sozinhos, assim que a primeira nota deles entra.</p>
       <div class="linha">
         <label>Mostrar<select id="fnVer"><option value="pend">Pendentes</option><option value="ok">Já feitos</option><option value="todos">Todos</option></select></label>
         <label>Entrou de<input type="date" id="fnDe"></label>
@@ -1250,18 +1250,20 @@ function desenharForn(){
   for (const f of l) {
     const d = diaLocal(f.primeira_nota_em);
     if (d !== dia) { dia = d; const q = l.filter(x => diaLocal(x.primeira_nota_em)===d).length;
-      h += `<tr><td colspan="8" style="background:rgba(0,177,79,.10);font-weight:600">${dataBR(d)} · ${q} fornecedor${q>1?'es':''}</td></tr>`; }
+      h += `<tr><td colspan="10" style="background:rgba(0,177,79,.10);font-weight:600">${dataBR(d)} · ${q} fornecedor${q>1?'es':''}</td></tr>`; }
     h += `<tr data-c="${esc(f.cnpj)}">
       <td>${dataHoraBR(f.primeira_nota_em)}</td>
       <td><span class="copiar" title="Copiar CNPJ" style="cursor:copy">${fmtCnpj(f.cnpj)}</span></td>
       <td class="txt">${esc(f.razao_social)}</td>
-      <td>${f.cod_rodopar ?? '<span style="color:var(--muted)">—</span>'}</td>
+      <td>${f.cod_cadastro ? `<b>${f.cod_cadastro}</b>` : (ed ? `<input data-cod inputmode="numeric" value="${f.cod_manual ?? ''}" placeholder="Cód." style="width:90px">` : (f.cod_manual ?? '—'))}</td>
+      <td>${f.cod_rodopar ? `<span class="copiar" data-cp="21102${f.cod_rodopar}" title="Copiar" style="cursor:copy;font-variant-numeric:tabular-nums">21102${f.cod_rodopar}</span>` : '<span style="color:var(--muted)">—</span>'}</td>
+      <td>${f.cod_rodopar ? `<span class="copiar" data-cp="21100${f.cod_rodopar}" title="Copiar" style="cursor:copy;font-variant-numeric:tabular-nums">21100${f.cod_rodopar}</span>` : '<span style="color:var(--muted)">—</span>'}</td>
       <td style="text-align:right"><a href="#" data-vn="${esc(f.cnpj)}" style="color:var(--a2);font-weight:600" title="Ver as notas deste fornecedor">${f.qtd_notas}</a></td>
       <td style="text-align:right">${brl(f.valor_total)}</td>
       <td>${f.conta_ok_em ? `✅ ${esc(f.conta_ok_por||'')} <span style="color:var(--muted)">${f.conta_ok_por==='base inicial' ? '' : dataHoraBR(f.conta_ok_em)}</span>${ed ? ' <button class="btn sm" data-desf>Desfazer</button>' : ''}` : (ed ? '<button class="btn sm pri" data-ok>OK</button>' : 'Pendente')}</td>
       <td class="txt">${ed ? `<input data-obs value="${esc(f.observacao||'')}" placeholder="Conta / observação" style="width:100%;min-width:160px">` : esc(f.observacao||'')}</td></tr>`;
   }
-  $('fnTabela').innerHTML = `<table><thead><tr><th>1ª nota entrou</th><th>CNPJ</th><th>Fornecedor</th><th>Cód. Rodopar</th><th>Notas</th><th>Valor</th><th>Conta contábil</th><th>Observação</th></tr></thead><tbody>${h}</tbody></table>`;
+  $('fnTabela').innerHTML = `<table><thead><tr><th>1ª nota entrou</th><th>CNPJ</th><th>Fornecedor</th><th>Cód. Rodopar</th><th>Conta 21102</th><th>Conta 21100</th><th>Notas</th><th>Valor</th><th>Conta contábil</th><th>Observação</th></tr></thead><tbody>${h}</tbody></table>`;
 }
 async function salvarForn(cnpj, campos){
   const { error } = await sb.from('nf_forn_novos').update(campos).eq('cnpj', cnpj);
@@ -1274,10 +1276,13 @@ $('fnTabela').addEventListener('click', async e => {
   const tr = e.target.closest('tr[data-c]'); if (!tr) return; const c = tr.dataset.c;
   if (e.target.closest('[data-ok]')) { if (await salvarForn(c, { conta_ok_em: new Date().toISOString(), conta_ok_por: eu.nome || eu.email })) { toast('Conta contábil marcada como feita.'); desenharForn(); } }
   else if (e.target.closest('[data-desf]')) { if (await salvarForn(c, { conta_ok_em: null, conta_ok_por: null })) desenharForn(); }
-  else if (e.target.closest('.copiar')) { navigator.clipboard?.writeText(c); toast('CNPJ copiado.'); }
+  else if (e.target.closest('.copiar')) { const v = e.target.closest('.copiar').dataset.cp || c.padStart(14,'0'); navigator.clipboard?.writeText(v); toast(`Copiado: ${v}`); }
   else if (e.target.closest('[data-vn]')) { e.preventDefault(); $('busca').value = c; irPara('notas'); $('busca').dispatchEvent(new Event('input')); }
 });
-$('fnTabela').addEventListener('change', e => { const i = e.target.closest('[data-obs]'); if (!i) return; const c = i.closest('tr').dataset.c; salvarForn(c, { observacao: i.value.trim() || null }).then(ok => ok && toast('Observação salva.')); });
+$('fnTabela').addEventListener('change', e => {
+  const k = e.target.closest('[data-cod]');
+  if (k) { const c = k.closest('tr').dataset.c, v = k.value.replace(/\D/g,''); salvarForn(c, { cod_manual: v ? +v : null }).then(ok => { if (!ok) return; const f = fornNovos.find(x => x.cnpj===c); if (f) f.cod_rodopar = f.cod_cadastro || (v ? +v : null); desenharForn(); toast(v ? 'Código salvo.' : 'Código apagado.'); }); return; }
+  const i = e.target.closest('[data-obs]'); if (!i) return; const c = i.closest('tr').dataset.c; salvarForn(c, { observacao: i.value.trim() || null }).then(ok => ok && toast('Observação salva.')); });
 ['fnVer','fnDe','fnAte'].forEach(id => $(id).addEventListener('change', desenharForn));
 $('fnBusca').addEventListener('input', desenharForn);
 document.querySelectorAll('[data-fp]').forEach(b => b.onclick = () => {
@@ -1288,7 +1293,7 @@ document.querySelectorAll('[data-fp]').forEach(b => b.onclick = () => {
   $('fnDe').value = de; $('fnAte').value = ate; desenharForn();
 });
 $('fnExport').onclick = () => {
-  const linhas = fornFiltrados().map(f => ({ 'Entrou em': new Date(f.primeira_nota_em), CNPJ: fmtCnpj(f.cnpj), Fornecedor: f.razao_social, 'Cód. Rodopar': f.cod_rodopar ?? '', Notas: f.qtd_notas, Valor: Number(f.valor_total||0), 'Conta contábil': f.conta_ok_em ? 'OK' : 'Pendente', 'Feito por': f.conta_ok_por || '', Observação: f.observacao || '' }));
+  const linhas = fornFiltrados().map(f => ({ 'Cód. Rodopar': f.cod_rodopar ?? '', Fornecedor: f.razao_social, CNPJ: String(f.cnpj).padStart(f.cnpj.length > 11 ? 14 : 11, '0'), 'Conta 21102': f.cod_rodopar ? `21102${f.cod_rodopar}` : '', 'Conta 21100': f.cod_rodopar ? `21100${f.cod_rodopar}` : '', 'Entrou em': new Date(f.primeira_nota_em), Notas: f.qtd_notas, Valor: Number(f.valor_total||0), 'Conta contábil': f.conta_ok_em ? 'OK' : 'Pendente', 'Feito por': f.conta_ok_por || '', Observação: f.observacao || '' }));
   const ws = XLSX.utils.json_to_sheet(linhas, { cellDates:true, dateNF:'dd/mm/yyyy hh:mm' });
   const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Fornecedores novos');
   XLSX.writeFile(wb, `fornecedores_novos_${diaLocal(new Date())}.xlsx`);
