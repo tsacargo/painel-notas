@@ -396,7 +396,7 @@
       <button data-aba="notas" class="ativo">Notas</button>
       <button data-aba="conferencias" id="navConf">Conferências <span class="badge" id="bQive">0</span></button>
       <button data-aba="acomp" id="navAcomp">Acompanhamento</button>
-      <button data-aba="forn" id="navForn" data-perm="cadastros">Fornecedores novos <span class="badge" id="bForn">0</span></button>
+      <button data-aba="forn" id="navForn" data-perm="cadastros">Parceiros novos <span class="badge" id="bForn">0</span></button>
       <button data-aba="cadastros" data-perm="cadastros">Cadastros</button>
     </nav>
     <div class="quem"><a href="https://tsacargo.github.io/painel-financeiro/" target="_blank" rel="noopener" style="opacity:.85;text-decoration:none;margin-right:14px;font-size:13px" title="Painel de acompanhamento (lê estas notas ao vivo)">Painel financeiro ↗</a><b id="uNome"></b> · <span id="uPerfil"></span><button id="btnTema" title="Tema claro / escuro">☀</button><button id="sair">Sair</button></div>
@@ -523,11 +523,11 @@
   <!-- FORNECEDORES NOVOS -->
   <section id="abaForn" class="pagina hide">
     <div class="secao">
-      <h2>Fornecedores novos</h2>
-      <p class="sub">Fornecedores que entraram no painel e não estão no cadastro de fornecedores do Rodopar. O código vem do <b>Parceiros Comerciais</b> do Rodopar que você importa em Conferências › Importar dados; assim que o fornecedor estiver no arquivo importado, o código e as contas 21102 + código e 21100 + código aparecem prontas para copiar. Cadastre a conta contábil e clique em <b>OK</b> — a linha sai dos pendentes. Novos fornecedores aparecem aqui sozinhos, assim que a primeira nota deles entra.</p>
+      <h2>Parceiros comerciais novos</h2>
+      <p class="sub">Parceiros comerciais novos do Rodopar: todo CNPJ que aparece pela primeira vez quando você importa o <b>Parceiros Comerciais</b> (Conferências › Importar dados) entra aqui, com o código e as contas 21102 + código e 21100 + código prontas para copiar. Cadastre a conta contábil e clique em <b>OK</b> — a linha sai dos pendentes.</p>
       <div class="linha">
         <label>Mostrar<select id="fnVer"><option value="pend">Pendentes</option><option value="ok">Já feitos</option><option value="todos">Todos</option></select></label>
-        <label>Entrou de<input type="date" id="fnDe"></label>
+        <label>Importado de<input type="date" id="fnDe"></label>
         <label>até<input type="date" id="fnAte"></label>
         <button class="btn sm" data-fp="hoje">Hoje</button><button class="btn sm" data-fp="ontem">Ontem</button><button class="btn sm" data-fp="semana">Últimos 7 dias</button><button class="btn sm" data-fp="">Tudo</button>
         <input class="busca" id="fnBusca" placeholder="Buscar fornecedor ou CNPJ…" style="max-width:260px">
@@ -1224,9 +1224,9 @@ function irPara(a){
    ===================================================================== */
 let fornNovos = [];
 async function carregarForn(){
-  const { data, error } = await sb.from('nf_forn_novos_v').select('*').order('primeira_nota_em', { ascending:false });
+  const { data, error } = await sb.from('nf_forn_novos_v').select('*').order('cod', { ascending:false, nullsFirst:false });
   if (error) { if (aba==='forn') toast(erroMsg(error), true); return; }
-  fornNovos = data || [];
+  fornNovos = (data || []).sort((x, y) => diaLocal(y.entrou_em).localeCompare(diaLocal(x.entrou_em)) || (y.cod||0) - (x.cod||0));
   const n = fornNovos.filter(f => !f.conta_ok_em).length;
   $('bForn').textContent = n; $('bForn').style.display = n ? '' : 'none';
   if (aba==='forn') desenharForn();
@@ -1237,7 +1237,7 @@ function fornFiltrados(){
   return fornNovos.filter(f => {
     if (ver==='pend' && f.conta_ok_em) return false;
     if (ver==='ok' && !f.conta_ok_em) return false;
-    const d = diaLocal(f.primeira_nota_em);
+    const d = diaLocal(f.entrou_em);
     if (de && d < de) return false; if (ate && d > ate) return false;
     if (b && !norm(f.razao_social).includes(b) && !(bd && f.cnpj.includes(bd))) return false;
     return true;
@@ -1245,25 +1245,25 @@ function fornFiltrados(){
 }
 function desenharForn(){
   const l = fornFiltrados(), ed = pode.cadastros();
-  if (!l.length) { $('fnTabela').innerHTML = `<p class="sub" style="padding:14px">${$('fnVer').value==='pend' ? 'Nenhum fornecedor novo pendente. 🎉' : 'Nada encontrado.'}</p>`; return; }
+  if (!l.length) { $('fnTabela').innerHTML = `<p class="sub" style="padding:14px">${$('fnVer').value==='pend' ? 'Nenhum parceiro novo pendente. 🎉' : 'Nada encontrado.'}</p>`; return; }
   let dia = '', h = '';
   for (const f of l) {
-    const d = diaLocal(f.primeira_nota_em);
-    if (d !== dia) { dia = d; const q = l.filter(x => diaLocal(x.primeira_nota_em)===d).length;
-      h += `<tr><td colspan="10" style="background:rgba(0,177,79,.10);font-weight:600">${dataBR(d)} · ${q} fornecedor${q>1?'es':''}</td></tr>`; }
+    const d = diaLocal(f.entrou_em);
+    if (d !== dia) { dia = d; const q = l.filter(x => diaLocal(x.entrou_em)===d).length;
+      h += `<tr><td colspan="10" style="background:rgba(0,177,79,.10);font-weight:600">Importados em ${dataBR(d)} · ${q} parceiro${q>1?'s':''}</td></tr>`; }
     h += `<tr data-c="${esc(f.cnpj)}">
-      <td>${dataHoraBR(f.primeira_nota_em)}</td>
+      <td>${dataHoraBR(f.entrou_em)}</td>
       <td><span class="copiar" title="Copiar CNPJ" style="cursor:copy">${fmtCnpj(f.cnpj)}</span></td>
       <td class="txt">${esc(f.razao_social)}</td>
-      <td>${f.cod_cadastro ? `<b>${f.cod_cadastro}</b>` : '<span style="color:var(--muted)" title="Importe o Parceiros Comerciais do Rodopar com este fornecedor">aguardando importação</span>'}</td>
-      <td>${f.cod_cadastro ? `<span class="copiar" data-cp="21102${f.cod_cadastro}" title="Copiar" style="cursor:copy;font-variant-numeric:tabular-nums">21102${f.cod_cadastro}</span>` : '<span style="color:var(--muted)">—</span>'}</td>
-      <td>${f.cod_cadastro ? `<span class="copiar" data-cp="21100${f.cod_cadastro}" title="Copiar" style="cursor:copy;font-variant-numeric:tabular-nums">21100${f.cod_cadastro}</span>` : '<span style="color:var(--muted)">—</span>'}</td>
+      <td><b>${f.cod ?? ''}</b></td>
+      <td>${f.cod ? `<span class="copiar" data-cp="21102${f.cod}" title="Copiar" style="cursor:copy;font-variant-numeric:tabular-nums">21102${f.cod}</span>` : '<span style="color:var(--muted)">—</span>'}</td>
+      <td>${f.cod ? `<span class="copiar" data-cp="21100${f.cod}" title="Copiar" style="cursor:copy;font-variant-numeric:tabular-nums">21100${f.cod}</span>` : '<span style="color:var(--muted)">—</span>'}</td>
       <td style="text-align:right"><a href="#" data-vn="${esc(f.cnpj)}" style="color:var(--a2);font-weight:600" title="Ver as notas deste fornecedor">${f.qtd_notas}</a></td>
       <td style="text-align:right">${brl(f.valor_total)}</td>
       <td>${f.conta_ok_em ? `✅ ${esc(f.conta_ok_por||'')} <span style="color:var(--muted)">${f.conta_ok_por==='base inicial' ? '' : dataHoraBR(f.conta_ok_em)}</span>${ed ? ' <button class="btn sm" data-desf>Desfazer</button>' : ''}` : (ed ? '<button class="btn sm pri" data-ok>OK</button>' : 'Pendente')}</td>
       <td class="txt">${ed ? `<input data-obs value="${esc(f.observacao||'')}" placeholder="Observação" style="width:100%;min-width:120px">` : esc(f.observacao||'')}</td></tr>`;
   }
-  $('fnTabela').innerHTML = `<table><thead><tr><th>1ª nota entrou</th><th>CNPJ</th><th>Fornecedor</th><th>Cód. Rodopar</th><th>Conta 21102</th><th>Conta 21100</th><th>Notas</th><th>Valor</th><th>Conta contábil</th><th>Observação</th></tr></thead><tbody>${h}</tbody></table>`;
+  $('fnTabela').innerHTML = `<table><thead><tr><th>Entrou em</th><th>CNPJ</th><th>Fornecedor</th><th>Cód. Rodopar</th><th>Conta 21102</th><th>Conta 21100</th><th>Notas</th><th>Valor</th><th>Conta contábil</th><th>Observação</th></tr></thead><tbody>${h}</tbody></table>`;
 }
 async function salvarForn(cnpj, campos){
   const { error } = await sb.from('nf_forn_novos').update(campos).eq('cnpj', cnpj);
@@ -1280,8 +1280,6 @@ $('fnTabela').addEventListener('click', async e => {
   else if (e.target.closest('[data-vn]')) { e.preventDefault(); $('busca').value = c; irPara('notas'); $('busca').dispatchEvent(new Event('input')); }
 });
 $('fnTabela').addEventListener('change', e => {
-  const k = e.target.closest('[data-cod]');
-  if (k) { const c = k.closest('tr').dataset.c, v = k.value.replace(/\D/g,''); salvarForn(c, { cod_manual: v ? +v : null }).then(ok => { if (!ok) return; const f = fornNovos.find(x => x.cnpj===c); if (f) f.cod_rodopar = f.cod_cadastro || (v ? +v : null); desenharForn(); toast(v ? 'Código salvo.' : 'Código apagado.'); }); return; }
   const i = e.target.closest('[data-obs]'); if (!i) return; const c = i.closest('tr').dataset.c; salvarForn(c, { observacao: i.value.trim() || null }).then(ok => ok && toast('Observação salva.')); });
 ['fnVer','fnDe','fnAte'].forEach(id => $(id).addEventListener('change', desenharForn));
 $('fnBusca').addEventListener('input', desenharForn);
@@ -1293,7 +1291,7 @@ document.querySelectorAll('[data-fp]').forEach(b => b.onclick = () => {
   $('fnDe').value = de; $('fnAte').value = ate; desenharForn();
 });
 $('fnExport').onclick = () => {
-  const linhas = fornFiltrados().map(f => ({ 'Cód. Rodopar': f.cod_cadastro ?? '', Fornecedor: f.razao_social, CNPJ: String(f.cnpj).padStart(f.cnpj.length > 11 ? 14 : 11, '0'), 'Conta 21102': f.cod_cadastro ? `21102${f.cod_cadastro}` : '', 'Conta 21100': f.cod_cadastro ? `21100${f.cod_cadastro}` : '', 'Entrou em': new Date(f.primeira_nota_em), Notas: f.qtd_notas, Valor: Number(f.valor_total||0), 'Conta contábil': f.conta_ok_em ? 'OK' : 'Pendente', 'Feito por': f.conta_ok_por || '', Observação: f.observacao || '' }));
+  const linhas = fornFiltrados().map(f => ({ 'Cód. Rodopar': f.cod ?? '', Fornecedor: f.razao_social, CNPJ: String(f.cnpj).padStart(f.cnpj.length > 11 ? 14 : 11, '0'), 'Conta 21102': f.cod ? `21102${f.cod}` : '', 'Conta 21100': f.cod ? `21100${f.cod}` : '', 'Entrou em': new Date(f.entrou_em), Notas: f.qtd_notas, Valor: Number(f.valor_total||0), 'Conta contábil': f.conta_ok_em ? 'OK' : 'Pendente', 'Feito por': f.conta_ok_por || '', Observação: f.observacao || '' }));
   const ws = XLSX.utils.json_to_sheet(linhas, { cellDates:true, dateNF:'dd/mm/yyyy hh:mm' });
   const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Fornecedores novos');
   XLSX.writeFile(wb, `fornecedores_novos_${diaLocal(new Date())}.xlsx`);
@@ -1959,8 +1957,8 @@ async function importarSelecionadas(){
     }
     if (sel.some(a => a.tipo==='forn_rodopar' || a.tipo==='fornecedores') && pode.cadastros()) {
       await carregarForn();
-      const pend = fornNovos.filter(f => !f.conta_ok_em), com = pend.filter(f => f.cod_cadastro);
-      log.push(`🆕 Fornecedores novos pendentes: ${com.length} já com código do Rodopar` + (pend.length - com.length ? ` · ${pend.length - com.length} ainda sem código (não estão no Parceiros Comerciais importado)` : ''));
+      const pend = fornNovos.filter(f => !f.conta_ok_em);
+      log.push(`🆕 Parceiros novos aguardando conta contábil: ${pend.length} (aba Fornecedores novos)`);
     }
     const { data: n } = await sb.rpc('nf_preencher_fornecedores');
     if (n) log.push(`✓ ${n.toLocaleString('pt-BR')} nota(s) completadas com o código do fornecedor`);
