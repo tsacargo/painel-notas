@@ -1038,7 +1038,8 @@ const Casador = (() => {
    * notas:   [{id, numero, razao_social_emitente, valor, data_emissao, pedido_numero, status}]
    */
   function casar(pedidos, notas) {
-    const ativos = pedidos.filter(p => !/REPROVADO|CANCELADO/i.test(p.situacao || '') && cent(p.valor) > 0);
+    // reprovado, cancelado e baixado (já atendido) não entram no casamento
+    const ativos = pedidos.filter(p => !/REPROVADO|CANCELADO|^\s*BAIXADO\s*$/i.test(p.situacao || '') && cent(p.valor) > 0);
     const porNum = new Map(pedidos.map(p => [String(p.pedido), p]));
     const usadoP = new Set(), usadaN = new Set();
     const vinculados = [], sugestoes = [], divergentes = [];
@@ -2304,7 +2305,7 @@ function desenharPed(){
   const n = { st: mud.length, sug: pedRes.sugestoes.length, div: pedRes.divergentes.length, notas: notasSem.length, peds: pedRes.pedidosSem.length, vinc: pedRes.vinculados.length };
   const card = (k, cor) => `<div data-m="${k}" style="background:${modo===k?'#e9dff7':cor};border-radius:8px;padding:8px 14px;cursor:pointer;${modo===k?'outline:2px solid var(--roxo)':''}"><div style="font-size:11px;text-transform:uppercase;color:#5f6368">${PED_MODOS[k]}</div><div style="font-size:20px;font-weight:600">${n[k]}</div></div>`;
   $('pResumo').innerHTML = card('st','#e8f0fe') + card('sug','#e6f4ea') + card('div','#fef7e0') + card('notas','#fce8e6') + card('peds','#f1f3f4') + card('vinc','#f1f3f4')
-    + `<div style="align-self:center;color:var(--muted)">${pedPedidos.length} pedido(s) no período · ${pedPedidos.filter(p => /REPROVADO|CANCELADO/i.test(p.situacao||'')).length} reprovados/cancelados ficam de fora</div>`;
+    + `<div style="align-self:center;color:var(--muted)">${pedPedidos.length} pedido(s) no período · ${pedPedidos.filter(p => /REPROVADO|CANCELADO|^\s*BAIXADO\s*$/i.test(p.situacao||'')).length} reprovados/cancelados/baixados ficam de fora</div>`;
   $('pResumo').querySelectorAll('[data-m]').forEach(d => d.onclick = () => { $('pModo').value = d.dataset.m; desenharPed(); });
   $('pNotasTodasWrap').classList.toggle('hide', modo!=='notas');
   $('pVincular').classList.toggle('hide', !['sug','st'].includes(modo) || !pode.editar());
