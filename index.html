@@ -396,6 +396,7 @@
       <button data-aba="notas" class="ativo">Notas</button>
       <button data-aba="conferencias" id="navConf">Conferências <span class="badge" id="bQive">0</span></button>
       <button data-aba="acomp" id="navAcomp">Acompanhamento</button>
+      <button data-aba="forn" id="navForn" data-perm="cadastros">Fornecedores novos <span class="badge" id="bForn">0</span></button>
       <button data-aba="cadastros" data-perm="cadastros">Cadastros</button>
     </nav>
     <div class="quem"><a href="https://tsacargo.github.io/painel-financeiro/" target="_blank" rel="noopener" style="opacity:.85;text-decoration:none;margin-right:14px;font-size:13px" title="Painel de acompanhamento (lê estas notas ao vivo)">Painel financeiro ↗</a><b id="uNome"></b> · <span id="uPerfil"></span><button id="btnTema" title="Tema claro / escuro">☀</button><button id="sair">Sair</button></div>
@@ -516,6 +517,23 @@
       </div>
       <div class="linha" style="align-items:center;gap:6px;flex-wrap:wrap"><span style="font-size:12px;color:var(--muted)">Status:</span><div class="chips-status" id="stChips" style="padding:0"></div></div>
       <div class="tab-simples" id="stTabela" style="max-width:720px"></div>
+    </div>
+  </section>
+
+  <!-- FORNECEDORES NOVOS -->
+  <section id="abaForn" class="pagina hide">
+    <div class="secao">
+      <h2>Fornecedores novos</h2>
+      <p class="sub">Fornecedores que entraram no painel e não estão no cadastro de fornecedores do Rodopar. Cadastre a conta contábil e clique em <b>OK</b> — a linha sai dos pendentes. Novos fornecedores aparecem aqui sozinhos, assim que a primeira nota deles entra.</p>
+      <div class="linha">
+        <label>Mostrar<select id="fnVer"><option value="pend">Pendentes</option><option value="ok">Já feitos</option><option value="todos">Todos</option></select></label>
+        <label>Entrou de<input type="date" id="fnDe"></label>
+        <label>até<input type="date" id="fnAte"></label>
+        <button class="btn sm" data-fp="hoje">Hoje</button><button class="btn sm" data-fp="ontem">Ontem</button><button class="btn sm" data-fp="semana">Últimos 7 dias</button><button class="btn sm" data-fp="">Tudo</button>
+        <input class="busca" id="fnBusca" placeholder="Buscar fornecedor ou CNPJ…" style="max-width:260px">
+        <button class="btn" id="fnExport" style="margin-left:auto">Exportar Excel</button>
+      </div>
+      <div class="tab-simples" id="fnTabela" style="max-height:68vh"></div>
     </div>
   </section>
 
@@ -1172,6 +1190,7 @@ async function iniciar(){
   if (pb) { $('busca').value = pb; aplicar(); }
   contarConferencias();
   sb.channel('nf_rt').on('postgres_changes', { event:'*', schema:'public', table:'nf_notas' }, p => aoMudar(p)).subscribe();
+  if (pode.cadastros()) { carregarForn(); sb.channel('nf_rt_forn').on('postgres_changes', { event:'*', schema:'public', table:'nf_forn_novos' }, () => { clearTimeout(carregarForn._t); carregarForn._t = setTimeout(carregarForn, 800); }).subscribe(); }
 }
 
 async function carregarApoio(){
@@ -1192,11 +1211,88 @@ function irPara(a){
   $('abaConf').classList.toggle('hide', a!=='conferencias');
   $('abaCad').classList.toggle('hide', a!=='cadastros');
   $('abaAcomp').classList.toggle('hide', a!=='acomp');
+  $('abaForn').classList.toggle('hide', a!=='forn');
+  if (a==='forn') carregarForn();
   if (a==='acomp') { carregarAcomp(); desenharStatus(); }
   fecharPop();
   if (a==='conferencias') irConf(confAba);
   if (a==='cadastros') carregarCadastros();
 }
+
+/* =====================================================================
+   FORNECEDORES NOVOS (conta contábil)
+   ===================================================================== */
+let fornNovos = [];
+async function carregarForn(){
+  const { data, error } = await sb.from('nf_forn_novos_v').select('*').order('primeira_nota_em', { ascending:false });
+  if (error) { if (aba==='forn') toast(erroMsg(error), true); return; }
+  fornNovos = data || [];
+  const n = fornNovos.filter(f => !f.conta_ok_em).length;
+  $('bForn').textContent = n; $('bForn').style.display = n ? '' : 'none';
+  if (aba==='forn') desenharForn();
+}
+const diaLocal = d => { const x = new Date(d); return `${x.getFullYear()}-${String(x.getMonth()+1).padStart(2,'0')}-${String(x.getDate()).padStart(2,'0')}`; };
+function fornFiltrados(){
+  const ver = $('fnVer').value, de = $('fnDe').value, ate = $('fnAte').value, b = norm($('fnBusca').value), bd = b.replace(/\D/g,'');
+  return fornNovos.filter(f => {
+    if (ver==='pend' && f.conta_ok_em) return false;
+    if (ver==='ok' && !f.conta_ok_em) return false;
+    const d = diaLocal(f.primeira_nota_em);
+    if (de && d < de) return false; if (ate && d > ate) return false;
+    if (b && !norm(f.razao_social).includes(b) && !(bd && f.cnpj.includes(bd))) return false;
+    return true;
+  });
+}
+function desenharForn(){
+  const l = fornFiltrados(), ed = pode.cadastros();
+  if (!l.length) { $('fnTabela').innerHTML = `<p class="sub" style="padding:14px">${$('fnVer').value==='pend' ? 'Nenhum fornecedor novo pendente. 🎉' : 'Nada encontrado.'}</p>`; return; }
+  let dia = '', h = '';
+  for (const f of l) {
+    const d = diaLocal(f.primeira_nota_em);
+    if (d !== dia) { dia = d; const q = l.filter(x => diaLocal(x.primeira_nota_em)===d).length;
+      h += `<tr><td colspan="8" style="background:rgba(0,177,79,.10);font-weight:600">${dataBR(d)} · ${q} fornecedor${q>1?'es':''}</td></tr>`; }
+    h += `<tr data-c="${esc(f.cnpj)}">
+      <td>${dataHoraBR(f.primeira_nota_em)}</td>
+      <td><span class="copiar" title="Copiar CNPJ" style="cursor:copy">${fmtCnpj(f.cnpj)}</span></td>
+      <td class="txt">${esc(f.razao_social)}</td>
+      <td>${f.cod_rodopar ?? '<span style="color:var(--muted)">—</span>'}</td>
+      <td style="text-align:right"><a href="#" data-vn="${esc(f.cnpj)}" style="color:var(--a2);font-weight:600" title="Ver as notas deste fornecedor">${f.qtd_notas}</a></td>
+      <td style="text-align:right">${brl(f.valor_total)}</td>
+      <td>${f.conta_ok_em ? `✅ ${esc(f.conta_ok_por||'')} <span style="color:var(--muted)">${f.conta_ok_por==='base inicial' ? '' : dataHoraBR(f.conta_ok_em)}</span>${ed ? ' <button class="btn sm" data-desf>Desfazer</button>' : ''}` : (ed ? '<button class="btn sm pri" data-ok>OK</button>' : 'Pendente')}</td>
+      <td class="txt">${ed ? `<input data-obs value="${esc(f.observacao||'')}" placeholder="Conta / observação" style="width:100%;min-width:160px">` : esc(f.observacao||'')}</td></tr>`;
+  }
+  $('fnTabela').innerHTML = `<table><thead><tr><th>1ª nota entrou</th><th>CNPJ</th><th>Fornecedor</th><th>Cód. Rodopar</th><th>Notas</th><th>Valor</th><th>Conta contábil</th><th>Observação</th></tr></thead><tbody>${h}</tbody></table>`;
+}
+async function salvarForn(cnpj, campos){
+  const { error } = await sb.from('nf_forn_novos').update(campos).eq('cnpj', cnpj);
+  if (error) { toast(erroMsg(error), true); return false; }
+  const f = fornNovos.find(x => x.cnpj===cnpj); if (f) Object.assign(f, campos);
+  const n = fornNovos.filter(x => !x.conta_ok_em).length; $('bForn').textContent = n; $('bForn').style.display = n ? '' : 'none';
+  return true;
+}
+$('fnTabela').addEventListener('click', async e => {
+  const tr = e.target.closest('tr[data-c]'); if (!tr) return; const c = tr.dataset.c;
+  if (e.target.closest('[data-ok]')) { if (await salvarForn(c, { conta_ok_em: new Date().toISOString(), conta_ok_por: eu.nome || eu.email })) { toast('Conta contábil marcada como feita.'); desenharForn(); } }
+  else if (e.target.closest('[data-desf]')) { if (await salvarForn(c, { conta_ok_em: null, conta_ok_por: null })) desenharForn(); }
+  else if (e.target.closest('.copiar')) { navigator.clipboard?.writeText(c); toast('CNPJ copiado.'); }
+  else if (e.target.closest('[data-vn]')) { e.preventDefault(); $('busca').value = c; irPara('notas'); $('busca').dispatchEvent(new Event('input')); }
+});
+$('fnTabela').addEventListener('change', e => { const i = e.target.closest('[data-obs]'); if (!i) return; const c = i.closest('tr').dataset.c; salvarForn(c, { observacao: i.value.trim() || null }).then(ok => ok && toast('Observação salva.')); });
+['fnVer','fnDe','fnAte'].forEach(id => $(id).addEventListener('change', desenharForn));
+$('fnBusca').addEventListener('input', desenharForn);
+document.querySelectorAll('[data-fp]').forEach(b => b.onclick = () => {
+  const h = new Date(), d = new Date(h); let de = '', ate = '';
+  if (b.dataset.fp==='hoje') de = ate = diaLocal(h);
+  if (b.dataset.fp==='ontem') { d.setDate(d.getDate()-1); de = ate = diaLocal(d); }
+  if (b.dataset.fp==='semana') { d.setDate(d.getDate()-6); de = diaLocal(d); ate = diaLocal(h); }
+  $('fnDe').value = de; $('fnAte').value = ate; desenharForn();
+});
+$('fnExport').onclick = () => {
+  const linhas = fornFiltrados().map(f => ({ 'Entrou em': new Date(f.primeira_nota_em), CNPJ: fmtCnpj(f.cnpj), Fornecedor: f.razao_social, 'Cód. Rodopar': f.cod_rodopar ?? '', Notas: f.qtd_notas, Valor: Number(f.valor_total||0), 'Conta contábil': f.conta_ok_em ? 'OK' : 'Pendente', 'Feito por': f.conta_ok_por || '', Observação: f.observacao || '' }));
+  const ws = XLSX.utils.json_to_sheet(linhas, { cellDates:true, dateNF:'dd/mm/yyyy hh:mm' });
+  const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Fornecedores novos');
+  XLSX.writeFile(wb, `fornecedores_novos_${diaLocal(new Date())}.xlsx`);
+};
 
 /* =====================================================================
    GRADE
