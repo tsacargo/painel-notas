@@ -363,7 +363,9 @@
 
   #stChips{flex:1;min-width:0}
   nav button{white-space:nowrap}
-  #csTabela td:last-child{white-space:normal;min-width:170px}
+  #csTabela td:last-child{white-space:normal;min-width:120px}
+  #csTabela td{white-space:normal}
+  #csTabela td:nth-child(2),#csTabela td:nth-child(6),#csTabela td:nth-child(11){white-space:nowrap}
   #csTabela td:last-child .btn{margin:2px 0}
   /* menus de filtro: tudo dentro do quadro */
   .pop-filtro{width:300px;padding:14px;box-sizing:border-box;max-height:calc(100vh - 20px);overflow:auto}
@@ -532,7 +534,7 @@
   <section id="abaConsumo" class="pagina hide">
     <div class="secao">
       <h2>Contas de consumo</h2>
-      <p class="sub">Água, energia, internet e telefone das filiais. Todo mês cada conta precisa ter a nota no painel <b>OK</b> e <b>FINALIZADO no Rodopar</b>. A nota é encontrada sozinha pelo fornecedor + filial + mês de emissão; se não for achada, use <b>Vincular nota</b>. Enquanto houver conta pendente, o painel avisa a equipe todos os dias.</p>
+      <p class="sub">Água, energia, internet e telefone das filiais. Todo mês cada conta precisa ter a nota no painel <b>OK</b> e <b>FINALIZADO no Rodopar</b>. A nota é encontrada sozinha pelo fornecedor + filial + mês de emissão. Contas que não passam pelo painel (água, luz, telefone) contam como finalizadas quando aparecem lançadas no <b>Rodopar</b> no mês (relatório "Relação NF Fornecedores por Período" importado). Se não for achada, use <b>Vincular nota</b>. Enquanto houver conta pendente, o painel avisa a equipe todos os dias.</p>
       <div class="linha">
         <label>Mês<select id="csMes"></select></label>
         <label>Filial<select id="csFilial"><option value="">Todas</option></select></label>
@@ -1336,10 +1338,10 @@ function desenharConsumo(){
       <td class="txt">${esc(x.fornecedor_nome||'')}<br><span style="color:var(--muted);font-size:11px">${fmtCnpj(x.fornecedor_cnpj)}</span></td>
       <td>${esc(x.identificador||'')}</td>
       <td${atras ? ' style="color:#ff5a6a;font-weight:600"' : ''}>${dataBR(x.vencimento)}${atras ? ' ⚠' : ''}</td>
-      <td>${x.nota_id ? `<a href="#" data-vernota="${esc(x.nota_numero)}" style="color:var(--a2);font-weight:600">${esc(x.nota_numero)}</a> <span style="color:var(--muted);font-size:11px">${x.vinculo==='manual' ? '(vinculada)' : ''}</span>` : '—'}</td>
-      <td style="text-align:right">${brl(x.nota_valor)}</td><td>${esc(x.nota_status||'')}</td><td>${x.nota_id ? (x.rodopar ? 'FINALIZADO' : 'pendente') : ''}</td>
+      <td>${x.fonte==='rodopar' ? `${esc(x.nota_numero)}<br><span style="color:var(--muted);font-size:11px" title="Lançada direto no Rodopar, sem nota no painel">(só no Rodopar${x.rodopar_usuario ? ' · '+esc(x.rodopar_usuario) : ''})</span>` : x.nota_id ? `<a href="#" data-vernota="${esc(x.nota_numero)}" style="color:var(--a2);font-weight:600">${esc(x.nota_numero)}</a> <span style="color:var(--muted);font-size:11px">${x.vinculo==='manual' ? '(vinculada)' : ''}</span>` : '—'}</td>
+      <td style="text-align:right">${brl(x.nota_valor)}</td><td>${esc(x.nota_status||'')}</td><td>${x.nota_id || x.fonte==='rodopar' ? (x.rodopar ? 'FINALIZADO' : 'pendente') : ''}</td>
       <td><span style="display:inline-block;padding:2px 10px;border-radius:999px;background:${CS_COR[x.situacao]};color:#fff;font-size:11.5px;font-weight:600">${x.situacao}</span>${x.observacao ? `<br><span style="font-size:11px;color:var(--muted)">${esc(x.observacao)}</span>` : ''}</td>
-      <td>${ed ? `${x.situacao!=='DISPENSADA' ? '<button class="btn sm" data-csv>Vincular nota</button> ' : ''}${x.vinculo==='manual' ? '<button class="btn sm" data-csdesv>Desvincular</button> ' : ''}${x.situacao==='DISPENSADA' ? '<button class="btn sm" data-csreat>Reativar</button>' : (x.situacao!=='FINALIZADA' ? '<button class="btn sm" data-csdisp title="Não houve conta neste mês">Dispensar</button>' : '')}` : ''}</td></tr>`; }).join('')}</tbody></table>`;
+      <td>${ed ? `${x.situacao!=='DISPENSADA' && x.situacao!=='FINALIZADA' ? '<button class="btn sm" data-csv>Vincular</button> ' : ''}${x.vinculo==='manual' ? '<button class="btn sm" data-csdesv>Desvincular</button> ' : ''}${x.situacao==='DISPENSADA' ? '<button class="btn sm" data-csreat>Reativar</button>' : (x.situacao!=='FINALIZADA' ? '<button class="btn sm" data-csdisp title="Não houve conta neste mês">Dispensar</button>' : '')}` : ''}</td></tr>`; }).join('')}</tbody></table>`;
 }
 async function csGravarMes(cid, comp, campos){
   const { error } = await sb.from('nf_consumo_mes').upsert({ conta_id: +cid, competencia: comp, ...campos, atualizado_em: new Date().toISOString(), atualizado_por: eu.email }, { onConflict:'conta_id,competencia' });
@@ -1369,7 +1371,7 @@ $('csVincLista').addEventListener('click', async e => {
 });
 $('csVincFechar').onclick = () => $('mCsVinc').classList.add('hide');
 $('csExport').onclick = () => {
-  const linhas = csFiltradas().map(x => ({ Mês: mesNome(x.competencia.slice(0,7)), Filial: csFilialNome(x.codigo_tsa), Tipo: x.tipo, Fornecedor: x.fornecedor_nome || '', CNPJ: fmtCnpj(x.fornecedor_cnpj), Instalação: x.identificador || '', Vencimento: x.vencimento ? new Date(x.vencimento+'T12:00') : '', NF: x.nota_numero || '', Valor: x.nota_valor != null ? Number(x.nota_valor) : '', Status: x.nota_status || '', Rodopar: x.nota_id ? (x.rodopar ? 'FINALIZADO' : 'pendente') : '', Situação: x.situacao, Observação: x.observacao || '' }));
+  const linhas = csFiltradas().map(x => ({ Mês: mesNome(x.competencia.slice(0,7)), Filial: csFilialNome(x.codigo_tsa), Tipo: x.tipo, Fornecedor: x.fornecedor_nome || '', CNPJ: fmtCnpj(x.fornecedor_cnpj), Instalação: x.identificador || '', Vencimento: x.vencimento ? new Date(x.vencimento+'T12:00') : '', NF: x.nota_numero || '', Valor: x.nota_valor != null ? Number(x.nota_valor) : '', Status: x.nota_status || '', Rodopar: x.nota_id || x.fonte==='rodopar' ? (x.rodopar ? 'FINALIZADO' : 'pendente') : '', Origem: x.fonte==='rodopar' ? 'Só no Rodopar' : (x.fonte==='painel' ? 'Painel' : ''), Situação: x.situacao, Observação: x.observacao || '' }));
   const ws = XLSX.utils.json_to_sheet(linhas, { cellDates:true, dateNF:'dd/mm/yyyy' });
   const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Contas de consumo');
   XLSX.writeFile(wb, `contas_consumo_${diaLocal(new Date())}.xlsx`);
