@@ -362,6 +362,13 @@
   body.claro #toast.erro{background:#fde8ea;color:#7a1020}
 
   #stChips{flex:1;min-width:0}
+  /* menus de filtro: tudo dentro do quadro */
+  .pop-filtro{width:300px;padding:14px;box-sizing:border-box;max-height:calc(100vh - 20px);overflow:auto}
+  .pop-filtro *{box-sizing:border-box}
+  .pop-filtro .ordena{flex-wrap:wrap}
+  .pop-filtro .ordena .btn{flex:1 1 auto;min-width:0;white-space:nowrap}
+  .pop-filtro input[type=date]{padding:6px 6px;font-size:12px;min-width:0;width:100%}
+  .pop-filtro input[type=text],.pop-filtro input:not([type]){width:100%}
   /* transições entre abas */
   .pagina > *, .grade-wrap{animation:aparece .35s ease-out}
   @keyframes aparece{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
