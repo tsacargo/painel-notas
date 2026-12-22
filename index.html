@@ -1105,9 +1105,19 @@ function erroMsg(e){
   if (/nf_notas_numero_cnpj_uk|duplicate key/i.test(m)) return 'Já existe uma nota com esse número e CNPJ.';
   return m;
 }
-async function chamarFuncao(nome, body){
+async function chamarFuncao(nome, body, tentativa=0){
   const { data, error } = await sb.functions.invoke(nome, { body });
-  if (error) { let det = error.message; try { const j = await error.context.json(); det = j.erro || j.error || det; } catch(_){} throw new Error(det); }
+  if (error) {
+    // 401 = a sessão deste navegador foi encerrada (ex.: "Sair" em outro painel). Renova uma vez e tenta de novo.
+    if (error.context?.status === 401 && !tentativa) {
+      const { error: e2 } = await sb.auth.refreshSession();
+      if (!e2) return chamarFuncao(nome, body, 1);
+      throw new Error('Sua sessão expirou. Clique em Sair e entre de novo.');
+    }
+    let det = error.message; try { const j = await error.context.json(); det = j.erro || j.error || det; } catch(_){}
+    if (det === 'Não autorizado') det = 'Sua sessão expirou. Clique em Sair e entre de novo.';
+    throw new Error(det);
+  }
   if (data && data.ok === false) throw new Error(data.erro || 'Erro');
   return data;
 }
@@ -1131,13 +1141,13 @@ $('formLogin').onsubmit = async e => {
   if (error) { $('lMsg').textContent = /invalid/i.test(error.message) ? 'E-mail ou senha incorretos.' : error.message; return; }
   iniciar();
 };
-$('sair').onclick = async () => { await sb.auth.signOut(); location.reload(); };
+$('sair').onclick = async () => { await sb.auth.signOut({ scope:'local' }); location.reload(); };
 
 async function iniciar(){
   const { data:{ session } } = await sb.auth.getSession();
   if (!session) return;
   const { data: u } = await sb.from('nf_usuarios').select('*').eq('email', session.user.email.toLowerCase()).maybeSingle();
-  if (!u || !u.ativo) { await sb.auth.signOut(); $('lMsg').textContent = 'Seu login ainda não tem acesso ao painel de notas. Peça ao administrador.'; return; }
+  if (!u || !u.ativo) { await sb.auth.signOut({ scope:'local' }); $('lMsg').textContent = 'Seu login ainda não tem acesso ao painel de notas. Peça ao administrador.'; return; }
   eu = u;
   $('login').classList.add('hide'); $('app').classList.remove('hide');
   $('uNome').textContent = u.nome || u.email; $('uPerfil').textContent = PERFIS[u.perfil];
