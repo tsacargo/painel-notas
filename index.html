@@ -1666,6 +1666,32 @@ function aoMudar(p){
   aoMudar['t'+p.new.id] = setTimeout(() => recarregarLinha(p.new.id, p.eventType==='INSERT'), 400);
 }
 
+/* ---------- excluir nota (só admin) */
+async function excluirNota(n){
+  if (eu.perfil !== 'admin') { toast('Só o administrador pode excluir notas.', true); return false; }
+  const desc = `NF ${n.numero} · ${n.razao_social_emitente || fmtCnpj(n.cnpj_emitente)} · ${brl(n.valor)}${n.status ? ' · ' + n.status : ''}`;
+  if (!confirm(`Excluir esta nota do painel?\n\n${desc}\n\nA exclusão fica registrada (quem excluiu, quando e os dados da nota) e o PDF/XML é guardado, caso seja preciso recuperar.`)) return false;
+  const { error } = await sb.from('nf_notas').delete().eq('id', n.id);
+  if (error) { toast(erroMsg(error), true); return false; }
+  notas = notas.filter(x => x.id !== n.id); aplicar(); toast(`NF ${n.numero} excluída.`);
+  return true;
+}
+let menuLinha = null;
+function fecharMenuLinha(){ menuLinha?.remove(); menuLinha = null; }
+$('corpo').addEventListener('contextmenu', e => {
+  if (eu?.perfil !== 'admin') return;
+  const tr = e.target.closest('tr[data-id]'); if (!tr) return;
+  const n = notas.find(x => x.id == tr.dataset.id); if (!n) return;
+  e.preventDefault(); fecharMenuLinha();
+  menuLinha = document.createElement('div');
+  menuLinha.className = 'pop'; menuLinha.style.cssText = `position:fixed;left:${Math.min(e.clientX, innerWidth-230)}px;top:${Math.min(e.clientY, innerHeight-110)}px;z-index:9999;width:220px;padding:8px;display:flex;flex-direction:column;gap:6px`;
+  menuLinha.innerHTML = `<div style="font-size:12px;color:var(--muted);padding:2px 4px">NF ${esc(n.numero)} · ${esc((n.razao_social_emitente||'').slice(0,28))}</div><button class="btn sm" data-m="abrir">📄 Ver arquivo e histórico</button><button class="btn sm bad" data-m="excluir">🗑 Excluir nota</button>`;
+  menuLinha.onclick = async ev => { const m = ev.target.closest('[data-m]')?.dataset.m; if (!m) return; fecharMenuLinha(); if (m==='abrir') abrirArquivo(n); else excluirNota(n); };
+  document.body.appendChild(menuLinha);
+});
+document.addEventListener('mousedown', e => { if (menuLinha && !menuLinha.contains(e.target)) fecharMenuLinha(); });
+document.addEventListener('keydown', e => { if (e.key==='Escape') fecharMenuLinha(); });
+
 /* ---------- cliques na grade */
 $('corpo').addEventListener('click', e => {
   const td = e.target.closest('td'); if (!td || td.classList.contains('editando')) return;
@@ -1944,12 +1970,7 @@ function fecharArquivo(){ $('gaveta').classList.add('hide'); $('gPdf').src = 'ab
 async function abrirArquivo(n){
   $('gTitulo').textContent = `NF ${n.numero} · ${n.razao_social_emitente || fmtCnpj(n.cnpj_emitente)}`;
   $('gExcluir').classList.toggle('hide', eu.perfil!=='admin');
-  $('gExcluir').onclick = async () => {
-    if (!confirm(`Excluir definitivamente a NF ${n.numero}?`)) return;
-    const { error } = await sb.from('nf_notas').delete().eq('id', n.id);
-    if (error) return toast(erroMsg(error), true);
-    notas = notas.filter(x => x.id!==n.id); aplicar(); fecharArquivo(); toast('Nota excluída.');
-  };
+  $('gExcluir').onclick = async () => { if (await excluirNota(n)) fecharArquivo(); };
   const tabs = []; if (n.arquivo_pdf) tabs.push(['PDF', n.arquivo_pdf]); if (n.arquivo_xml) tabs.push(['XML', n.arquivo_xml]);
   $('gPdf').classList.add('hide'); $('gXml').classList.add('hide'); $('gSemArq').classList.toggle('hide', tabs.length>0);
   $('gTabs').classList.toggle('hide', !tabs.length);
