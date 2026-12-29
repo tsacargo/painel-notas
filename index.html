@@ -422,6 +422,7 @@
       <button class="btn" id="btnLimpar">Limpar filtros</button>
       <span style="flex:1"></span>
       <button class="btn" id="btnLotes" data-perm="cadastros">📦 Lotes</button>
+      <button class="btn" id="btnLoteCh" title="Gerar lista de chaves de acesso para baixar as notas em outro sistema">📦 Gerar lote de chaves</button>
       <button class="btn" id="btnManif">🔑 Chaves para manifestação <b id="bManif"></b></button>
       <button class="btn" id="btnNova" data-perm="lancar">+ Nova linha</button>
       <button class="btn" id="btnExport">Exportar Excel</button>
@@ -703,6 +704,26 @@
     <div style="display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap;margin-top:6px">
       <div style="display:flex;gap:8px"><button class="btn pri" id="maCopiar">Copiar todas</button><button class="btn" id="maBaixar">Baixar .txt</button></div>
       <div style="display:flex;gap:8px"><button class="btn" id="maFechar">Fechar</button><button class="btn pri" id="maMarcar" data-perm="lancar">Marcar como manifestadas (FINALIZADO + OK)</button></div>
+    </div>
+  </div>
+</div>
+
+<!-- gerador de lote de chaves -->
+<div class="modal hide" id="mLoteCh">
+  <div class="caixa" style="width:min(760px,94vw)">
+    <h2>Gerar lote de chaves de acesso</h2>
+    <p class="sub">Escolha os status e o período de emissão. O painel junta as chaves de acesso dessas notas, uma por linha, para você copiar e colar no sistema que baixa as notas.</p>
+    <div class="linha" id="lcSts" style="gap:6px;flex-wrap:wrap"></div>
+    <div class="linha">
+      <label>Emissão de<input type="date" id="lcDe"></label>
+      <label>até<input type="date" id="lcAte"></label>
+      <label style="flex:1;min-width:180px">Fornecedor (opcional)<input id="lcForn" placeholder="parte do nome ou CNPJ"></label>
+    </div>
+    <div id="lcResumo" style="color:var(--muted);margin:4px 0 6px"></div>
+    <textarea id="lcChaves" readonly rows="12" style="width:100%;font-family:ui-monospace,Consolas,monospace;font-size:12px;resize:vertical"></textarea>
+    <div style="display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap;margin-top:8px">
+      <button class="btn pri" id="lcCopiar">Copiar chaves</button>
+      <button class="btn" id="lcFechar">Fechar</button>
     </div>
   </div>
 </div>
@@ -1275,6 +1296,54 @@ function irPara(a){
   if (a==='conferencias') irConf(confAba);
   if (a==='cadastros') carregarCadastros();
 }
+
+/* =====================================================================
+   GERADOR DE LOTE DE CHAVES (Compras)
+   ===================================================================== */
+let lcDados = [], lcSel = null;
+function lcStatusDisponiveis(){ return STATUS.map(([x]) => x).filter(x => statusPermitido(x)); }
+$('btnLoteCh').onclick = () => {
+  const disp = lcStatusDisponiveis();
+  if (!lcSel) lcSel = new Set(disp.filter(x => ['PENDENTE DE PEDIDO','VERIFICAR','ORÇAMENTO'].includes(x)).length ? disp.filter(x => ['PENDENTE DE PEDIDO','VERIFICAR','ORÇAMENTO'].includes(x)) : disp);
+  $('lcSts').innerHTML = disp.map(x => { const c = STATUS.find(s => s[0]===x); return `<button class="btn sm" data-s="${esc(x)}" style="background:${c[1]};color:${c[2]};border-color:${c[1]};opacity:${lcSel.has(x) ? 1 : .35}">${esc(x)}</button>`; }).join('');
+  $('lcSts').querySelectorAll('[data-s]').forEach(b => b.onclick = () => { const x = b.dataset.s; lcSel.has(x) ? lcSel.delete(x) : lcSel.add(x); b.style.opacity = lcSel.has(x) ? 1 : .35; carregarLoteCh(); });
+  $('mLoteCh').classList.remove('hide'); carregarLoteCh();
+};
+$('lcFechar').onclick = () => $('mLoteCh').classList.add('hide');
+['lcDe','lcAte'].forEach(id => $(id).onchange = carregarLoteCh);
+$('lcForn').oninput = () => { clearTimeout(carregarLoteCh._t); carregarLoteCh._t = setTimeout(carregarLoteCh, 400); };
+async function carregarLoteCh(){
+  const sts = [...lcSel];
+  if (!sts.length) { lcDados = []; return desenharLoteCh(); }
+  $('lcResumo').textContent = 'Carregando…';
+  const todas = [];
+  for (let de = 0; ; de += 1000) {
+    let q = sb.from('nf_notas_v').select('id,numero,razao_social_emitente,cnpj_emitente,valor,data_emissao,status,chave_acesso,rodopar_chave').in('status', sts).is('lote_id', null)
+      .order('data_emissao', { ascending:true }).order('id').range(de, de+999);
+    if ($('lcDe').value) q = q.gte('data_emissao', $('lcDe').value);
+    if ($('lcAte').value) q = q.lte('data_emissao', $('lcAte').value);
+    const { data, error } = await q;
+    if (error) { $('lcResumo').textContent = ''; return toast(erroMsg(error), true); }
+    todas.push(...data); if (data.length < 1000) break;
+  }
+  const f = norm($('lcForn').value.trim()), fd = $('lcForn').value.replace(/\D/g,'');
+  lcDados = todas.filter(n => !f || norm(n.razao_social_emitente).includes(f) || (fd.length >= 4 && String(n.cnpj_emitente||'').includes(fd)));
+  desenharLoteCh();
+}
+const lcChave = n => { const c = String(n.chave_acesso || n.rodopar_chave || '').replace(/\D/g,''); return c.length === 44 ? c : ''; };
+function desenharLoteCh(){
+  const com = lcDados.filter(lcChave), chaves = [...new Set(com.map(lcChave))], sem = lcDados.length - com.length;
+  $('lcChaves').value = chaves.join('\n');
+  $('lcResumo').innerHTML = !lcSel.size ? 'Escolha pelo menos um status.' : !lcDados.length ? 'Nenhuma nota com esses filtros.' :
+    `<b>${chaves.length.toLocaleString('pt-BR')}</b> chave(s) · ${brl(com.reduce((s, n) => s + Number(n.valor||0), 0))}` +
+    (sem ? ` · <span title="Notas de serviço, recibos e boletos normalmente não têm chave de 44 dígitos">${sem} nota(s) sem chave de acesso ficaram de fora (notas de serviço não têm chave)</span>` : '');
+  $('lcCopiar').disabled = !chaves.length;
+}
+$('lcCopiar').onclick = async () => {
+  const n = $('lcChaves').value ? $('lcChaves').value.split('\n').length : 0; if (!n) return;
+  try { await navigator.clipboard.writeText($('lcChaves').value); } catch(_) { $('lcChaves').select(); document.execCommand('copy'); }
+  toast(`${n} chave(s) copiadas — cole no sistema de download`);
+};
 
 /* =====================================================================
    CONTAS DE CONSUMO
