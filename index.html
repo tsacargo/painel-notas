@@ -1848,6 +1848,16 @@ function abrirStatus(n, td){
     const antes = n.status; n.status = s; atualizarLinha(n);
     const { error } = await sb.rpc('nf_mudar_status', { p_id: n.id, p_status: s });
     if (error) { n.status = antes; atualizarLinha(n); return toast(erroMsg(error), true); }
+    if (s === 'LANÇAMENTO' && n.pedido_numero) {   // pedido ainda não aprovado: o banco segura em APROVAÇÃO
+      const { data: r } = await sb.from('nf_notas').select('status').eq('id', n.id).maybeSingle();
+      const real = r ? r.status : null;
+      if (real === 'APROVAÇÃO' || (!r && !statusPermitido('LANÇAMENTO'))) {
+        toast(`NF ${n.numero}: o pedido ${n.pedido_numero} ainda não está aprovado — a nota ficou em APROVAÇÃO e vai para LANÇAMENTO sozinha quando o pedido for aprovado.`);
+        n.status = 'APROVAÇÃO';
+        if (statusPermitido('APROVAÇÃO')) { atualizarLinha(n); desenharChips(); return; }
+        notas = notas.filter(x => x.id !== n.id); $('corpo').querySelector(`tr[data-id="${n.id}"]`)?.remove(); desenharChips(); return;
+      }
+    }
     if (!statusPermitido(s)) {   // foi para um status que o usuário não vê: a linha some
       notas = notas.filter(x => x.id !== n.id); $('corpo').querySelector(`tr[data-id="${n.id}"]`)?.remove();
       toast(`NF ${n.numero} → ${s || 'sem status'}`);
